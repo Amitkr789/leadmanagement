@@ -74,4 +74,7 @@
         </div>
       </section>
 
-    </div>
+  <!--   </div>
+
+    @include('partials.ticket-modal')
+<button data-ticket-create data-ticket-type="deal" data-ticket-id="{{ $deal->id }}">Raise ticket</button> -->

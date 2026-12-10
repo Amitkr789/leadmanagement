@@ -7,13 +7,12 @@
 
   <aside class="login-aside">
     <div class="login-brand">
-      <div class="mark">LF</div>
-      <div class="name">LeadFlow CRM</div>
+      <div class="name"><img class="sb-logo-full" src="{{ asset('assets/images/leadfrost-logo-white.svg') }}" alt="LeadFrost" width="168" height="38"></div>
     </div>
 
     <div class="login-pitch">
       <h2>Turn more leads into closed deals.</h2>
-      <p>One place to capture, qualify, and follow up with every lead — before your competitors do.</p>
+      <p>One place to capture, qualify, and follow up with every lead before your competitors do.</p>
 
       <ul class="login-feature-list">
         <li><span class="check"><i class="bi bi-check-lg"></i></span> Smart filters &amp; lead scoring</li>
@@ -23,7 +22,7 @@
       </ul>
     </div>
 
-    <p class="login-quote">"LeadFlow cut our response time from a day to under an hour." — Ops Lead, Orbit Logistics</p>
+    <p class="login-quote">"LeadFlow cut our response time from a day to under an hour." Ops Lead, Orbit Logistics</p>
   </aside>
 
   <main class="login-main">

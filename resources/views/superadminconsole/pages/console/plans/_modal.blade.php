@@ -150,15 +150,16 @@
             <span class="status tone-primary js-mod-count">0 selected</span>
           </div>
 
+          @unless (count($featureMap))
+            <div class="caption mb-2">No modules yet. Use "New module" below to create your first one.</div>
+          @endunless
           <div class="d-flex flex-wrap gap-2 mb-2" id="pfModules">
             @foreach ($featureMap as $key => $f)
-              <label class="feat {{ ! empty($f['custom']) ? 'is-custom' : '' }}">
+              <label class="feat is-custom">
                 <input type="checkbox" name="features[]" value="{{ $key }}">
                 <span><i class="bi {{ $f['icon'] }}"></i>{{ $f['label'] }}</span>
-                @if (! empty($f['custom']))
-                  <button type="button" class="pf-chip-del js-mod-del" title="Delete module" aria-label="Delete {{ $f['label'] }}"
-                          data-label="{{ $f['label'] }}" data-url="{{ route('console.modules.destroy', $f['id']) }}"><i class="bi bi-x"></i></button>
-                @endif
+                <button type="button" class="pf-chip-del js-mod-del" title="Delete module" aria-label="Delete {{ $f['label'] }}"
+                        data-label="{{ $f['label'] }}" data-url="{{ route('console.modules.destroy', $f['id']) }}"><i class="bi bi-x"></i></button>
               </label>
             @endforeach
           </div>
@@ -184,11 +185,7 @@
               </div>
             </div>
             <div class="form-label mt-3 mb-2">Icon</div>
-            <div class="pf-icons">
-              @foreach (\App\Models\PlanModule::ICONS as $icon)
-                <button type="button" class="pf-icon-btn {{ $loop->first ? 'active' : '' }}" data-icon="{{ $icon }}" aria-label="{{ $icon }}"><i class="bi {{ $icon }}"></i></button>
-              @endforeach
-            </div>
+            @include('superadminconsole.pages.console.modules._icon-picker')
           </div>
         </section>
 

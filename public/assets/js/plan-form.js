@@ -64,6 +64,9 @@ $(function () {
     $f.find('.js-mod-new').addClass('d-none');
     $f.find('.js-mod-new-toggle').attr('aria-expanded', 'false');
     $('#pf_mod_label').val('').removeClass('is-invalid');
+    $f.find('.pf-icon-search').val('').trigger('input');
+    pickedIcon = 'bi-puzzle';
+    $f.find('.pf-icon-btn').removeClass('active').filter('[data-icon="bi-puzzle"]').addClass('active');
   }
   function addModule() {
     var $l = $('#pf_mod_label'), label = $.trim($l.val()), $btn = $f.find('.js-mod-add');
@@ -155,6 +158,19 @@ $(function () {
     pickedIcon = $(this).data('icon');
     $f.find('.pf-icon-btn').removeClass('active'); $(this).addClass('active');
   });
+  $f.on('input', '.pf-icon-search', function () {
+    var q = $.trim($(this).val()).toLowerCase(), any = false;
+    $f.find('.pf-icon-group').each(function () {
+      var shown = 0;
+      $(this).find('.pf-icon-btn').each(function () {
+        var ok = !q || String($(this).data('tags')).toLowerCase().indexOf(q) > -1;
+        $(this).toggleClass('d-none', !ok); if (ok) shown++;
+      });
+      $(this).toggleClass('d-none', shown === 0); if (shown) any = true;
+    });
+    $f.find('.pf-icon-none').toggleClass('d-none', any);
+  });
+  $f.on('keydown', '.pf-icon-search', function (e) { if (e.key === 'Enter') e.preventDefault(); });
   $f.on('click', '.js-mod-add', addModule);
   // Enter inside the module name must add the module, not submit the whole plan.
   $f.on('keydown', '#pf_mod_label', function (e) { if (e.key === 'Enter') { e.preventDefault(); addModule(); } });
@@ -162,9 +178,10 @@ $(function () {
     e.preventDefault(); e.stopPropagation();
     var $b = $(this), label = $b.data('label');
     if (!confirm('Delete module "' + label + '"?')) return;
-    $.ajax({ url: $b.data('url'), type: 'DELETE', data: { _token: $f.find('[name=_token]').val() } })
+    var tk = $f.find('[name=_token]').val();
+    $.ajax({ url: $b.data('url'), type: 'POST', data: { _token: tk, _method: 'DELETE' }, headers: { 'X-CSRF-TOKEN': tk, 'Accept': 'application/json' } })
       .done(function (r) { $b.closest('.feat').remove(); syncModules(); MP.toast('success', r.message); })
-      .fail(function (x) { MP.toast('danger', (x.responseJSON || {}).message || 'Unable to delete module.'); });
+      .fail(function (x) { MP.toast('danger', (x.responseJSON || {}).message || 'Unable to delete module (error ' + x.status + ').'); });
   });
 
   /* ---------- Submit ---------- */

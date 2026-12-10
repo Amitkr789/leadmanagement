@@ -19,22 +19,13 @@ class PlanModuleController extends Controller
     {
         $d = $this->validated($r);
 
-        // Key is generated once and never changes: "GPS Tracking" -> gps_tracking
-        $base = Str::slug($d['label'], '_') ?: 'module';
-        $key = $base;
-        $i = 2;
-        while (isset(Plan::FEATURES[$key]) || PlanModule::where('key', $key)->exists()) {
-            $key = $base . '_' . $i++;
-        }
-
         $module = PlanModule::create([
-            'key' => $key,
+            'key' => $this->uniqueKey($d['label']),
             'label' => $d['label'],
             'description' => $d['description'] ?? null,
             'icon' => $d['icon'] ?? 'bi-puzzle',
             // The plan modal's quick-create sends no is_active: new modules start active.
             'is_active' => $r->has('is_active') ? $r->boolean('is_active') : true,
-            'is_system' => false,
             'sort_order' => (PlanModule::max('sort_order') ?? 0) + 1,
         ]);
 
@@ -69,13 +60,11 @@ class PlanModuleController extends Controller
         return $this->respond($module->is_active ? 'Module activated.' : 'Module switched off. Existing plans keep it.');
     }
 
+    /** A module can be deleted as long as no plan includes it. */
     public function destroy(PlanModule $module)
     {
-        if ($module->is_system) {
-            return response()->json(['message' => 'Built-in modules cannot be deleted. Switch it off instead.'], 422);
-        }
-
         $plans = $module->plansUsing();
+
         if ($plans->isNotEmpty()) {
             return response()->json([
                 'message' => 'Used by ' . $plans->implode(', ') . '. Remove it from those plans first.',
@@ -85,6 +74,85 @@ class PlanModuleController extends Controller
         $module->delete();
 
         return $this->respond('Module deleted.');
+    }
+
+    public function bulkDestroy(Request $r)
+    {
+        $ids = $r->validate([
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer',
+        ])['ids'];
+
+        $plans = Plan::get(['id', 'name', 'features']);
+        $deleted = 0;
+        $skipped = [];
+
+        foreach (PlanModule::whereIn('id', $ids)->get() as $m) {
+            $inUse = $plans->contains(fn ($p) => in_array($m->key, $p->features ?? [], true));
+
+            if ($inUse) {
+                $skipped[] = $m->label;
+                continue;
+            }
+
+            $m->delete();
+            $deleted++;
+        }
+
+        if ($deleted === 0) {
+            return response()->json([
+                'message' => 'Nothing deleted. Used in plans: ' . implode(', ', $skipped) . '.',
+            ], 422);
+        }
+
+        return $this->respond(
+            $deleted . ' ' . Str::plural('module', $deleted) . ' deleted.'
+            . ($skipped ? ' Skipped (used in plans): ' . implode(', ', $skipped) . '.' : '')
+        );
+    }
+
+    /** Adds the HubSpot-style CRM modules that do not exist yet. Safe to press more than once. */
+    public function starterPack()
+    {
+        $added = 0;
+        $order = PlanModule::max('sort_order') ?? 0;
+
+        foreach (PlanModule::STARTER_PACK as $key => [$label, $icon, $description]) {
+            $exists = PlanModule::where('key', $key)->exists()
+                || PlanModule::whereRaw('LOWER(label) = ?', [mb_strtolower($label)])->exists();
+
+            if ($exists) {
+                continue;
+            }
+
+            PlanModule::create([
+                'key' => $key,
+                'label' => $label,
+                'icon' => $icon,
+                'description' => $description,
+                'is_active' => true,
+                    'sort_order' => ++$order,
+            ]);
+            $added++;
+        }
+
+        return $this->respond($added
+            ? $added . ' CRM ' . Str::plural('module', $added) . ' added.'
+            : 'The CRM starter pack is already added.');
+    }
+
+    private function uniqueKey(string $label): string
+    {
+        // "GPS Tracking" -> gps_tracking. The key is generated once and never changes.
+        $base = Str::slug($label, '_') ?: 'module';
+        $key = $base;
+        $i = 2;
+
+        while (PlanModule::where('key', $key)->exists()) {
+            $key = $base . '_' . $i++;
+        }
+
+        return $key;
     }
 
     private function validated(Request $r, ?PlanModule $module = null): array

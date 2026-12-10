@@ -13,6 +13,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
@@ -639,6 +640,9 @@ class LeadManageController extends Controller
             $reminder->{$key} = $value;
         }
         $reminder->status = 'scheduled';
+        if ($this->hasReadColumn()) {
+            $reminder->read_at = null;   // a snoozed / rescheduled follow-up must alert again
+        }
         $reminder->save();
 
         return response()->json(['success' => true, 'message' => 'Follow-up rescheduled.', 'reminder' => $reminder]);
@@ -725,7 +729,58 @@ class LeadManageController extends Controller
             'due' => $due,
             'upcoming' => $upcoming,
             'server_time' => $now->toIso8601String(),
+            'read_supported' => $this->hasReadColumn(),
         ]);
+    }
+
+    /* ==================== NOTIFICATION "READ" STATE ====================
+       lead_reminders.read_at (see the migration). NULL = unread. The bell badge counts unread due reminders and the
+       alarm popup only rings for unread ones. If the column has not been migrated yet these answer 409 +
+       `unsupported`, and lf-notifications.js falls back to remembering read state in the browser. */
+
+    private function hasReadColumn(): bool
+    {
+        static $has = null;
+
+        return $has ??= Schema::hasColumn('lead_reminders', 'read_at');
+    }
+
+    public function markReminderRead(Request $request, $id)
+    {
+        if (! $this->hasReadColumn()) {
+            return response()->json(['success' => false, 'unsupported' => true, 'message' => 'Run the read_at migration to sync read state.'], 409);
+        }
+
+        $admin = $this->currentAdmin();
+        $reminder = LeadReminder::whereHas('lead', fn ($q) => $q->visibleTo($admin))
+            ->visibleTo($admin)
+            ->findOrFail($id);
+
+        $reminder->read_at = $request->boolean('read', true) ? now() : null;
+        $reminder->save();
+
+        return response()->json(['success' => true, 'read_at' => $reminder->read_at]);
+    }
+
+    public function markAllRemindersRead(Request $request)
+    {
+        if (! $this->hasReadColumn()) {
+            return response()->json(['success' => false, 'unsupported' => true, 'message' => 'Run the read_at migration to sync read state.'], 409);
+        }
+
+        $validator = Validator::make($request->all(), ['ids' => 'required|array|max:500', 'ids.*' => 'integer']);
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'message' => $validator->errors()->first()], 422);
+        }
+
+        $admin = $this->currentAdmin();
+        $count = LeadReminder::whereHas('lead', fn ($q) => $q->visibleTo($admin))
+            ->visibleTo($admin)
+            ->whereIn('id', $request->ids)
+            ->whereNull('read_at')
+            ->update(['read_at' => now()]);
+
+        return response()->json(['success' => true, 'count' => $count]);
     }
 
     /* ==================== REMINDERS PAGE ====================

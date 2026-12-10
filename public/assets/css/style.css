@@ -3,42 +3,65 @@
    ========================================================================== */
 
 :root {
-  /* Color */
-  --primary: #4338CA;
-  --primary-rgb: 67, 56, 202;
-  --primary-light: #6366F1;
-  --primary-50: #EEF2FF;
-  --primary-100: #E0E7FF;
-  --sidebar-bg: #15192E;
-  --sidebar-bg-active: #1F2542;
-  --sidebar-text: #9BA0BD;
+  /* LeadFrost - HubSpot Inspired Theme */
+
+  /* Primary Brand */
+  --primary: #FF7A59;
+  --primary-rgb: 255, 122, 89;
+  --primary-light: #FF9B82;
+  --primary-50: #FFF1ED;
+  --primary-100: #FFE0D7;
+
+  /* Secondary */
+  --secondary: #00A4BD;
+  --secondary-light: #E5F7FA;
+
+  /* Sidebar */
+  --sidebar-bg: #2D3E50;
+  --sidebar-bg-active: #40566D;
+  --sidebar-text: #B8C7D9;
   --sidebar-text-active: #FFFFFF;
-  --bg: #F5F6FB;
+
+  /* Background */
+  --bg: #F5F8FA;
   --card-bg: #FFFFFF;
-  --border: #E7E8F0;
-  --text: #1E2233;
-  --text-muted: #767B91;
+  --border: #DFE3EB;
+
+  /* Typography */
+  --text: #33475B;
+  --text-muted: #718096;
+
+  /* Status */
   --success: #16A34A;
   --success-bg: #E8F8EE;
+
   --warning: #D97706;
   --warning-bg: #FEF3E2;
+
   --danger: #DC2626;
   --danger-bg: #FCEAEA;
-  --info: #0891B2;
-  --info-bg: #E3F6FA;
+
+  --info: #00A4BD;
+  --info-bg: #E5F7FA;
+
   --gold: #B45309;
   --gold-bg: #FDF1DF;
 
+  /* Radius */
   --radius-sm: 6px;
   --radius: 10px;
-  --radius-lg: 16px;
-  --shadow-sm: 0 1px 2px rgba(20, 23, 45, .05);
-  --shadow: 0 2px 10px rgba(20, 23, 45, .06);
-  --shadow-lg: 0 12px 32px rgba(20, 23, 45, .14);
+  --radius-lg: 14px;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(45, 62, 80, .05);
+  --shadow: 0 2px 10px rgba(45, 62, 80, .06);
+  --shadow-lg: 0 12px 32px rgba(45, 62, 80, .12);
 }
 
 * { box-sizing: border-box; }
-
+.avatar{
+  background: var(--primary-light);
+}
 html, body {
   height: 100%;
 }
@@ -366,7 +389,7 @@ h1, h2, h3, h4, h5, h6 {
   background: var(--primary); border-color: var(--primary);
   box-shadow: 0 1px 2px rgba(var(--primary-rgb), .25);
 }
-.btn-primary:hover, .btn-primary:focus { background: #372FB0; border-color: #372FB0; }
+.btn-primary:hover, .btn-primary:focus { background: var(--primary-light); border-color:  var(--primary-light); }
 .btn-outline-secondary { border-color: var(--border); color: var(--text); }
 .btn-outline-secondary:hover { background: var(--bg); color: var(--text); border-color: var(--border); }
 .btn-light-soft { background: var(--primary-50); color: var(--primary); border: none; }
@@ -584,10 +607,7 @@ h1, h2, h3, h4, h5, h6 {
 .login-shell { min-height: 100vh; display: flex; }
 .login-aside {
   flex: 1.05;
-  background:
-    radial-gradient(circle at 15% 20%, rgba(255,255,255,.12), transparent 40%),
-    radial-gradient(circle at 85% 80%, rgba(255,255,255,.10), transparent 45%),
-    linear-gradient(150deg, #2C2580 0%, #4338CA 55%, #6D28D9 100%);
+  background: var(--sidebar-bg);
   color: #fff;
   display: flex;
   flex-direction: column;

@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'Dalal Adda | No.#1 Leading Business & Service Directory')
+@section('title', 'LeadFrost | No.#1 Lead Management System')
 
 @section('content')
     <div class="page-content">

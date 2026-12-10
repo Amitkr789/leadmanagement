@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'Live Chat | Dalal Adda')
+@section('title', 'Live Chat | LeadFrost')
 
 @section('content')
 

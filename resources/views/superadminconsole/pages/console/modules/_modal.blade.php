@@ -39,11 +39,7 @@
             <input id="mm_icon" name="icon" class="form-control" maxlength="40" value="bi-puzzle" placeholder="bi-puzzle" autocomplete="off">
             <div class="invalid-feedback"></div>
           </div>
-          <div class="pf-icons">
-            @foreach (\App\Models\PlanModule::ICONS as $icon)
-              <button type="button" class="pf-icon-btn" data-icon="{{ $icon }}" aria-label="{{ $icon }}"><i class="bi {{ $icon }}"></i></button>
-            @endforeach
-          </div>
+          @include('superadminconsole.pages.console.modules._icon-picker')
           <div class="form-text">Pick one, or type any Bootstrap Icons name such as <code>bi-truck</code>.</div>
         </div>
 

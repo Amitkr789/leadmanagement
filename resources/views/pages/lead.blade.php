@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'Leads | Dalal Adda')
+@section('title', 'Leads | Leadfrost')
 
 @section('content')
 
@@ -2391,7 +2391,7 @@
 
   function buildShareCard(l) {
     $("shareCard").innerHTML = `
-      <div class="slc-header"><div class="slc-brand">Dalal Adda · Lead</div><div class="slc-avatar">${esc(initials(l.customer_name))}</div></div>
+      <div class="slc-header"><div class="slc-brand">Leadfrost · Lead</div><div class="slc-avatar">${esc(initials(l.customer_name))}</div></div>
       <div class="slc-body">
         <div class="slc-name">${esc(l.customer_name)}</div>
         <div class="slc-product">${esc(l.company_name || l.product_name || "")}</div>

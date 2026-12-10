@@ -8,28 +8,135 @@ class PlanModule extends Model
 {
     protected $guarded = [];
 
-    /** Icons offered in the icon picker (Bootstrap Icons). Any other "bi-*" name can be typed in. */
-    public const ICONS = [
-        'bi-puzzle', 'bi-box-seam', 'bi-graph-up', 'bi-people', 'bi-geo-alt', 'bi-fuel-pump',
-        'bi-shield-check', 'bi-bell', 'bi-bar-chart', 'bi-cloud', 'bi-credit-card', 'bi-gear',
-        'bi-clipboard-data', 'bi-envelope', 'bi-phone', 'bi-qr-code', 'bi-truck', 'bi-receipt',
-        'bi-calendar-check', 'bi-boxes', 'bi-building', 'bi-wallet2', 'bi-stars', 'bi-whatsapp',
-        'bi-chat-dots', 'bi-file-earmark-text', 'bi-person-badge', 'bi-patch-check',
+    /**
+     * Icon picker, grouped. icon => search keywords.
+     * Bootstrap Icons has no Gmail / Outlook logo, so those use the closest icon and are findable by name.
+     * bi-twitter-x and bi-threads need Bootstrap Icons 1.11+; bi-twitter works on older versions.
+     */
+    public const ICON_GROUPS = [
+        'Social media' => [
+            'bi-facebook' => 'facebook meta fb', 'bi-instagram' => 'instagram insta', 'bi-linkedin' => 'linkedin',
+            'bi-twitter-x' => 'x twitter', 'bi-twitter' => 'twitter tweet', 'bi-youtube' => 'youtube video',
+            'bi-whatsapp' => 'whatsapp wa', 'bi-telegram' => 'telegram', 'bi-tiktok' => 'tiktok',
+            'bi-pinterest' => 'pinterest', 'bi-reddit' => 'reddit', 'bi-snapchat' => 'snapchat',
+            'bi-discord' => 'discord', 'bi-slack' => 'slack', 'bi-messenger' => 'messenger facebook chat',
+            'bi-threads' => 'threads', 'bi-wechat' => 'wechat', 'bi-skype' => 'skype', 'bi-line' => 'line',
+        ],
+        'Email & messages' => [
+            'bi-envelope' => 'email mail', 'bi-envelope-at' => 'gmail email address mail', 'bi-envelope-open' => 'email open read',
+            'bi-envelope-paper' => 'newsletter email', 'bi-envelope-check' => 'email verified', 'bi-inbox' => 'inbox email',
+            'bi-mailbox' => 'mailbox email', 'bi-send' => 'send email message', 'bi-reply' => 'reply email',
+            'bi-google' => 'google gmail workspace', 'bi-microsoft' => 'microsoft outlook office 365',
+            'bi-chat-dots' => 'chat message', 'bi-chat-left-text' => 'chat message', 'bi-chat-square-text' => 'sms text message',
+            'bi-megaphone' => 'campaign marketing announce', 'bi-bell' => 'notification alert', 'bi-broadcast' => 'broadcast bulk',
+        ],
+        'Calls & meetings' => [
+            'bi-telephone' => 'call phone', 'bi-telephone-inbound' => 'incoming call', 'bi-telephone-outbound' => 'outgoing call',
+            'bi-headset' => 'support helpdesk call center', 'bi-camera-video' => 'video meeting zoom meet', 'bi-mic' => 'voice audio',
+            'bi-voicemail' => 'voicemail', 'bi-phone' => 'mobile app phone',
+        ],
+        'Calendar & time' => [
+            'bi-calendar' => 'calendar', 'bi-calendar2' => 'calendar', 'bi-calendar3' => 'calendar', 'bi-calendar-check' => 'calendar booking appointment',
+            'bi-calendar-event' => 'calendar event meeting', 'bi-calendar-plus' => 'calendar add schedule', 'bi-calendar-week' => 'calendar week google calendar',
+            'bi-calendar-date' => 'calendar date', 'bi-alarm' => 'reminder alarm', 'bi-clock' => 'time clock', 'bi-clock-history' => 'history follow up',
+            'bi-hourglass-split' => 'trial waiting', 'bi-stopwatch' => 'timer sla',
+        ],
+        'Sales & CRM' => [
+            'bi-people' => 'contacts people team', 'bi-person-lines-fill' => 'leads contacts list', 'bi-person-plus' => 'new lead add contact',
+            'bi-person-badge' => 'id badge employee', 'bi-person-vcard' => 'contact card', 'bi-building' => 'company organisation', 'bi-buildings' => 'companies accounts',
+            'bi-kanban' => 'pipeline deals board', 'bi-funnel' => 'funnel pipeline filter', 'bi-bullseye' => 'goal target', 'bi-trophy' => 'won deals win',
+            'bi-diagram-2' => 'partners relationship', 'bi-pin-map' => 'location map', 'bi-geo-alt' => 'location address', 'bi-tags' => 'tags labels',
+            'bi-star' => 'favourite score', 'bi-bookmark-star' => 'priority', 'bi-clipboard-check' => 'qualified checklist',
+        ],
+        'Marketing & analytics' => [
+            'bi-graph-up' => 'analytics growth report', 'bi-graph-up-arrow' => 'analytics growth sales report', 'bi-bar-chart' => 'chart report', 'bi-bar-chart-line' => 'chart report',
+            'bi-pie-chart' => 'chart report', 'bi-speedometer2' => 'dashboard', 'bi-clipboard-data' => 'report data', 'bi-eye' => 'tracking views',
+            'bi-search' => 'seo search', 'bi-globe' => 'website web', 'bi-link-45deg' => 'link url', 'bi-qr-code' => 'qr code',
+            'bi-input-cursor-text' => 'form web form', 'bi-file-earmark-richtext' => 'landing page content', 'bi-postcard' => 'postcard mailer',
+        ],
+        'Finance' => [
+            'bi-credit-card' => 'payment card billing', 'bi-wallet2' => 'wallet payments', 'bi-cash-coin' => 'cash money revenue', 'bi-currency-rupee' => 'rupee inr price',
+            'bi-receipt' => 'invoice bill receipt', 'bi-receipt-cutoff' => 'invoice bill', 'bi-bank' => 'bank', 'bi-piggy-bank' => 'savings',
+            'bi-percent' => 'discount tax gst', 'bi-file-earmark-text' => 'quotation document quote',
+        ],
+        'Automation, AI & security' => [
+            'bi-robot' => 'ai chatbot bot', 'bi-stars' => 'ai assistant', 'bi-lightning-charge' => 'automation fast', 'bi-diagram-3' => 'workflow automation',
+            'bi-magic' => 'automation magic', 'bi-cpu' => 'ai', 'bi-plug' => 'integration api', 'bi-code-slash' => 'api developer code',
+            'bi-gear' => 'settings', 'bi-sliders' => 'settings controls', 'bi-cloud' => 'cloud', 'bi-cloud-arrow-up' => 'import upload sync',
+            'bi-database' => 'data', 'bi-shield-check' => 'security verified', 'bi-shield-lock' => 'security roles permission', 'bi-key' => 'access key',
+        ],
+        'Work & general' => [
+            'bi-check2-square' => 'tasks todo', 'bi-list-check' => 'tasks checklist', 'bi-card-checklist' => 'checklist form', 'bi-journal-text' => 'notes',
+            'bi-book' => 'knowledge base docs', 'bi-folder2-open' => 'documents files', 'bi-file-earmark-pdf' => 'pdf', 'bi-paperclip' => 'attachment',
+            'bi-pencil-square' => 'edit notes', 'bi-puzzle' => 'module addon', 'bi-grid-1x2' => 'module layout', 'bi-lightbulb' => 'idea',
+            'bi-box-seam' => 'product inventory', 'bi-boxes' => 'inventory stock', 'bi-truck' => 'delivery fleet vehicle', 'bi-fuel-pump' => 'fuel',
+            'bi-patch-check' => 'verified', 'bi-heart' => 'favourite', 'bi-flag' => 'flag', 'bi-shop' => 'store shop',
+        ],
     ];
+
+    /** One-click CRM modules (HubSpot-style). key => [label, icon, description] */
+    public const STARTER_PACK = [
+        'leads' => ['Leads', 'bi-person-lines-fill', 'Capture, score and track every lead'],
+        'contacts' => ['Contacts', 'bi-people', 'Contact directory with full history'],
+        'companies' => ['Companies', 'bi-buildings', 'Accounts and organisations'],
+        'deals' => ['Deals & Pipeline', 'bi-kanban', 'Drag-and-drop sales pipeline'],
+        'tasks' => ['Tasks & Reminders', 'bi-check2-square', 'Follow-up tasks with due dates'],
+        'calendar' => ['Calendar', 'bi-calendar-event', 'Meetings, follow-ups and scheduling'],
+        'google_calendar' => ['Google Calendar Sync', 'bi-calendar-week', 'Two-way Google Calendar sync'],
+        'email' => ['Email', 'bi-envelope', 'Send and track emails from the CRM'],
+        'gmail' => ['Gmail Sync', 'bi-envelope-at', 'Connect Gmail and see conversations on the lead'],
+        'outlook' => ['Outlook Sync', 'bi-microsoft', 'Connect Outlook mail and calendar'],
+        'email_campaigns' => ['Email Campaigns', 'bi-megaphone', 'Bulk email campaigns and templates'],
+        'sms' => ['SMS', 'bi-chat-square-text', 'Send SMS to leads and customers'],
+        'calls' => ['Call Logging', 'bi-telephone', 'Log and record calls on the lead'],
+        'video_meetings' => ['Video Meetings', 'bi-camera-video', 'Schedule and join video meetings'],
+        'facebook' => ['Facebook', 'bi-facebook', 'Facebook Lead Ads and Messenger'],
+        'instagram' => ['Instagram', 'bi-instagram', 'Instagram DMs and lead capture'],
+        'linkedin' => ['LinkedIn', 'bi-linkedin', 'LinkedIn lead forms and outreach'],
+        'twitter_x' => ['X (Twitter)', 'bi-twitter-x', 'X mentions and DMs'],
+        'youtube' => ['YouTube', 'bi-youtube', 'YouTube channel leads'],
+        'telegram' => ['Telegram', 'bi-telegram', 'Telegram chat inbox'],
+        'meta_leads' => ['Meta Lead Ads', 'bi-facebook', 'Auto-import Facebook and Instagram lead forms'],
+        'web_forms' => ['Web Forms', 'bi-input-cursor-text', 'Embed forms that create leads'],
+        'workflows' => ['Workflow Automation', 'bi-diagram-3', 'Automate assignment, follow-ups and alerts'],
+        'reports' => ['Reports & Analytics', 'bi-graph-up-arrow', 'Sales and team performance reports'],
+        'dashboards' => ['Custom Dashboards', 'bi-speedometer2', 'Build your own dashboards'],
+        'quotes_invoices' => ['Quotes & Invoices', 'bi-receipt', 'Create quotes and invoices as PDF'],
+        'products' => ['Product Catalog', 'bi-box-seam', 'Products and price lists'],
+        'knowledge_base' => ['Knowledge Base', 'bi-book', 'Articles used by the team and the AI'],
+        'ai_chatbot' => ['AI Chatbot', 'bi-robot', 'Reply to customers automatically'],
+        'ai_lead_scoring' => ['AI Lead Scoring', 'bi-stars', 'Rank leads by how likely they are to buy'],
+        'documents' => ['Documents', 'bi-folder2-open', 'Files attached to leads and deals'],
+        'support_tickets' => ['Support Tickets', 'bi-headset', 'Customer support helpdesk'],
+        'import_export' => ['Import & Export', 'bi-cloud-arrow-up', 'Bulk import and export of data'],
+        'api_webhooks' => ['API & Webhooks', 'bi-plug', 'Connect other tools'],
+        'team_roles' => ['Teams & Roles', 'bi-shield-lock', 'Permissions per user and team'],
+    ];
+
+    /** Flat list of every icon in the picker. */
+    public static function icons(): array
+    {
+        return array_keys(array_merge(...array_values(self::ICON_GROUPS)));
+    }
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean', 'is_system' => 'boolean'];
+        return ['is_active' => 'boolean'];
     }
 
-    /** Names of the plans that currently include this module. */
+    /**
+     * Names of the plans that include this module.
+     * Done in PHP on purpose: whereJsonContains is not supported the same way on every database.
+     */
     public function plansUsing()
     {
-        return Plan::whereJsonContains('features', $this->key)->orderBy('sort_order')->pluck('name');
+        return Plan::orderBy('sort_order')->get(['id', 'name', 'features'])
+            ->filter(fn ($p) => in_array($this->key, $p->features ?? [], true))
+            ->pluck('name')->values();
     }
 
     public function isInUse(): bool
     {
-        return Plan::whereJsonContains('features', $this->key)->exists();
+        return $this->plansUsing()->isNotEmpty();
     }
 }

@@ -8,39 +8,17 @@ class Plan extends Model
 {
     protected $guarded = [];
 
-    /** Built-in modules (code checks these keys). Owner-created modules live in plan_modules. */
-    public const FEATURES = [
-        'bilty' => ['label' => 'Bilty', 'icon' => 'bi-receipt'], 'bookings' => ['label' => 'Bookings', 'icon' => 'bi-calendar-check'],
-        'quotations' => ['label' => 'Quotations', 'icon' => 'bi-file-earmark-text'], 'inventory' => ['label' => 'Inventory', 'icon' => 'bi-boxes'],
-        'warehouse' => ['label' => 'Warehouse', 'icon' => 'bi-building'], 'payments' => ['label' => 'Payments', 'icon' => 'bi-wallet2'],
-        'ai' => ['label' => 'AI Assistant', 'icon' => 'bi-stars'], 'whatsapp' => ['label' => 'WhatsApp', 'icon' => 'bi-whatsapp'],
-        // Fleet: the Drivers, Vehicles, Assignments and Document Expiry pages
-        'fleet' => ['label' => 'Drivers & Vehicles', 'icon' => 'bi-truck'],
-        // Cashfree add-ons. Without them a company still enters the same details by hand.
-        'dl_verification' => ['label' => 'Driving licence verification', 'icon' => 'bi-person-badge'],
-        'vehicle_verification' => ['label' => 'Vehicle RC & PUC verification', 'icon' => 'bi-patch-check'],
-        // WhatsApp Business (WABA) inbox: chat, share files / photos / videos / links, one-click lead. Head office only.
-        'whatsapp_chat' => ['label' => 'WhatsApp Chat (WABA)', 'icon' => 'bi-chat-dots'],
-    ];
-
     /**
-     * Every module a plan can include, read from the plan_modules table.
+     * Every module a plan can include. They are all created by the owner on the Modules page.
      * $withInactive = false: modules offered when building a plan (active only).
      * $withInactive = true : every module, for showing labels and validating saved plans.
      *
-     * @return array<string, array{label:string, icon:string, description:?string, custom:bool, system:bool, active:bool, id:?int}>
+     * @return array<string, array{label:string, icon:string, description:?string, active:bool, id:int}>
      */
     public static function featureMap(bool $withInactive = false): array
     {
         $rows = PlanModule::orderBy('sort_order')->orderBy('id')->get();
         $map = [];
-
-        // Table not seeded yet: fall back to the built-in list.
-        if ($rows->where('is_system', true)->isEmpty()) {
-            foreach (self::FEATURES as $key => $f) {
-                $map[$key] = $f + ['description' => null, 'custom' => false, 'system' => true, 'active' => true, 'id' => null];
-            }
-        }
 
         foreach ($rows as $m) {
             if (! $withInactive && ! $m->is_active) {
@@ -51,8 +29,6 @@ class Plan extends Model
                 'label' => $m->label,
                 'icon' => $m->icon,
                 'description' => $m->description,
-                'custom' => ! $m->is_system,
-                'system' => (bool) $m->is_system,
                 'active' => (bool) $m->is_active,
                 'id' => $m->id,
             ];

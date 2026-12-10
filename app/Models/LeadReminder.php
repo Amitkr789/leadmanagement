@@ -18,11 +18,14 @@ class LeadReminder extends Model
         'appointment_type',
         'status',
         'created_by',
+        'read_at',
     ];
 
     protected $casts = [
+        // plain "YYYY-MM-DD" in JSON (a bare `date` cast serialises as UTC ISO and shifts the day in the browser)
         'reminder_date' => 'date:Y-m-d',
-      
+        // notification centre: NULL = unread
+        'read_at' => 'datetime',
     ];
 
     public function lead(): BelongsTo

@@ -156,6 +156,11 @@ Route::patch('/leads/{id}', [LeadManageController::class, 'patch'])->name('leads
 // full lead page — opens when a lead's name is clicked anywhere (contents come later)
 Route::get('/leads/{id}/view', [LeadManageController::class, 'view'])->whereNumber('id')->name('leads.profile');
 
+
+// notification centre — read / unread  (put these ABOVE the  /leads/{id}  routes if you hit a 404)
+Route::post('/leads/reminders/read-all', [LeadManageController::class, 'markAllRemindersRead'])->name('leads.reminders.readAll');
+Route::post('/leads/reminders/{id}/read', [LeadManageController::class, 'markReminderRead'])->whereNumber('id')->name('leads.reminders.read');
+
 // snooze / reschedule a follow-up
 Route::patch('/leads/reminders/{id}', [LeadManageController::class, 'updateReminder'])->whereNumber('id')->name('leads.reminders.update');
 // Contacts directory
@@ -475,6 +480,11 @@ Route::delete('/plans/{plan}', [PlanController::class, 'destroy'])
          Route::get('settings/payments', [PaymentSettingsController::class, 'edit'])->name('payments.edit');
         Route::post('settings/payments', [PaymentSettingsController::class, 'update'])->name('payments.update');
         Route::post('settings/payments/test', [PaymentSettingsController::class, 'test'])->name('payments.test');
+
+
+        Route::post('modules/starter-pack', [PlanModuleController::class, 'starterPack'])->name('modules.starter');
+      Route::post('modules/bulk-delete', [PlanModuleController::class, 'bulkDestroy'])->name('modules.bulk');
+
         Route::post('logout', [Console::class, 'logout'])->name('logout');
         Route::get('settings/cashfree', [\App\Http\Controllers\Console\CashfreeSettingsController::class, 'edit'])->name('cashfree.edit');
 Route::post('settings/cashfree', [\App\Http\Controllers\Console\CashfreeSettingsController::class, 'update'])->name('cashfree.update');

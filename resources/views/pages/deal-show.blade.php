@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', $dealName . ' | Deals | Dalal Adda')
+@section('title', $dealName . ' | Deals | LeadFrost')
 
 @section('content')
 

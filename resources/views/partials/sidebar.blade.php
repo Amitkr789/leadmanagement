@@ -14,6 +14,35 @@
     $sbInitials = strtoupper(collect(explode(' ', trim($sbUser->name)))->filter()->map(fn ($w) => mb_substr($w, 0, 1))->take(2)->join(''));
     $sbRole     = \Illuminate\Support\Str::headline((string) $sbUser->role);
 
+     $acEmail   = (string) ($sbUser->email ?? '');
+    $acSupport = config('app.support_email');
+    $acDocs    = config('app.help_url');
+    $acOnProf  = request()->routeIs('admin.profile');
+    // Workspace (tenant) shown in the header. Never lets a missing table/relation break the page.
+    $ws = null;
+    try {
+        $tid = $sbUser->tenant_id ?? null;
+        if ($tid && class_exists(\App\Models\Tenant::class)) {
+            $t = \App\Models\Tenant::with('plan')->find($tid);
+            if ($t) {
+                $status = (string) $t->status;
+                $days   = $t->trial_ends_at ? (int) round(now()->startOfDay()->diffInDays($t->trial_ends_at->copy()->startOfDay(), false)) : null;
+                $tone   = 'ok';
+                if ($t->isExpired() || $t->isSuspended()) { $label = 'Inactive'; $tone = 'bad'; }
+                elseif ($status === 'trial') { $label = $days === null ? 'Free trial' : ($days <= 0 ? 'Trial ends today' : 'Trial · ' . $days . ($days === 1 ? ' day' : ' days') . ' left'); $tone = ($days !== null && $days <= 3) ? 'warn' : 'ok'; }
+                else { $label = $t->plan?->name ? $t->plan->name . ' plan' : 'Active'; }
+                $limit = $t->seatLimit();
+                $ws = [
+                    'name' => $t->name ?: 'Your workspace', 'label' => $label, 'tone' => $tone,
+                    'plan' => $t->plan?->name, 'seats' => $t->seatsUsed() . ($limit ? ' / ' . $limit : ''),
+                    'ends' => $status === 'trial' ? $t->trial_ends_at : $t->subscription_ends_at,
+                    'endsLabel' => $status === 'trial' ? 'Trial ends' : 'Renews / ends',
+                ];
+            }
+        }
+    } catch (\Throwable $e) { $ws = null; }
+    $wsInitial = $ws ? mb_strtoupper(mb_substr(trim($ws['name']), 0, 1)) : '';
+
     // key = stable id used for pins / badges.  exact = highlight only on this exact path.
     // super = visible to super admins only.  kw = extra words the sidebar search understands.
     $sbGroups = [
@@ -26,17 +55,15 @@
             ['key' => 'contacts',  'label' => 'Contacts',   'icon' => 'people',            'href' => url('admin/contacts'),   'kw' => 'people customers clients'],
             ['key' => 'companies', 'label' => 'Companies',  'icon' => 'building',          'href' => url('admin/companies'),  'kw' => 'organisations accounts gst'],
 
-            ['key' => 'tickets', 'label' => 'Support tickets',  'icon' => 'bi bi-life-preserver',          'href' => url('admin/tickets'),  'kw' => 'stock products vehicles', 'super' => true],
+            ['key' => 'tickets', 'label' => 'Support tickets',  'icon' => 'life-preserver',          'href' => url('admin/tickets'),  'kw' => 'stock products vehicles', 'super' => true],
 
 
-            ['key' => 'meta',      'label' => 'Meta Leads', 'icon' => 'megaphone',         'href' => url('admin/meta-leads'), 'kw' => 'facebook instagram ads', 'super' => true],
-            ['key' => 'inventory', 'label' => 'Inventory',  'icon' => 'box-seam',          'href' => url('admin/inventory'),  'kw' => 'stock products vehicles', 'super' => true],
         ]],
         ['key' => 'work', 'label' => 'Productivity', 'items' => [
             ['key' => 'chat',      'label' => 'Chat Room', 'icon' => 'chat-dots',    'href' => url('admin/chat'),      'kw' => 'whatsapp inbox messages'],
             ['key' => 'reminders', 'label' => 'Reminders', 'icon' => 'bell',         'href' => url('admin/reminders'), 'kw' => 'alarms follow up'],
             ['key' => 'tasks',     'label' => 'Tasks',     'icon' => 'check2-square', 'href' => url('admin/tasks'),    'kw' => 'todo to-do work'],
-            ['key' => 'billing',   'label' => 'Billings',  'icon' => 'receipt',      'href' => url('admin/billing'),   'kw' => 'invoice bills payments'],
+            
         ]],
         ['key' => 'ai', 'label' => 'Manage AI', 'super' => true, 'items' => [
             ['key' => 'kb',      'label' => 'Knowledge Base', 'icon' => 'journal-text', 'href' => url('admin/knowledge-base'),   'kw' => 'documents training answers'],
@@ -80,6 +107,11 @@
   .sb-brand .mark { width: 32px; height: 32px; border-radius: 9px; background: linear-gradient(135deg, var(--primary-light), #818CF8); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; flex-shrink: 0; }
   .sb-brand .name { font-weight: 700; font-size: 16.5px; line-height: 1.1; white-space: nowrap; }
   .sb-brand .name small { display: block; font-size: 10.5px; font-weight: 500; color: var(--sidebar-text); letter-spacing: .06em; margin-top: 3px; }
+.sb-brand .sb-logo-full { display: block; width: 100%; max-width: 168px; height: auto; }
+.sb-brand .sb-logo-icon { display: none; width: 40px; height: 40px; }
+
+
+
   .sb-iconbtn { width: 30px; height: 30px; border-radius: 8px; border: 0; background: transparent; color: #7E84A3; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; outline: 0; transition: background .12s, color .12s; }
   .sb-iconbtn:hover { background: rgba(255,255,255,.09); color: #fff; }
   .sb-iconbtn:focus-visible { box-shadow: 0 0 0 2px rgba(129,140,248,.8); }
@@ -88,7 +120,7 @@
   .sb-search { position: relative; margin: 2px 14px 8px; }
   .sb-search input { width: 100%; height: 36px; border-radius: 9px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); color: #fff; font-size: 13px; padding: 0 52px 0 34px; outline: 0; transition: background .12s, border-color .12s, box-shadow .12s; }
   .sb-search input::placeholder { color: #6B7090; }
-  .sb-search input:focus { background: rgba(255,255,255,.09); border-color: rgba(129,140,248,.75); box-shadow: 0 0 0 3px rgba(99,102,241,.25); }
+  .sb-search input:focus { background: rgba(255,255,255,.09); border-color: var(--primary-light); box-shadow: 0 0 0 3px var(--primary-rgb); }
   .sb-search > .bi-search { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #6B7090; font-size: 13px; pointer-events: none; }
   .sb-search kbd { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font: 600 10.5px/1 inherit; background: rgba(255,255,255,.08); color: #8C92B0; border-radius: 5px; padding: 3px 6px; pointer-events: none; }
   .sb-search .sb-clear { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; display: none; font-size: 11px; }
@@ -134,7 +166,7 @@
   .sb-link:hover, .sb-item:focus-within .sb-link { background: rgba(255,255,255,.05); color: #fff; }
   .sb-link:focus-visible { box-shadow: inset 0 0 0 2px rgba(129,140,248,.8); }
   .sb-link.active { background: var(--sidebar-bg-active); color: #fff; }
-  .sb-link.active > i { color: #A5B4FC; }
+  .sb-link.active > i { color: var(--primary-light); }
   .sb-link.active::before { content: ''; position: absolute; left: -10px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 4px 4px 0; background: var(--primary-light); }
   .sb-link.kb { background: rgba(99,102,241,.24); color: #fff; }
 
@@ -192,6 +224,8 @@
     body.sb-rail .main-col { margin-left: 72px; }
     body.sb-rail .sb-top { flex-direction: column; padding: 16px 0 6px; gap: 8px; }
     body.sb-rail .sb-brand { flex: none; }
+    body.sb-rail .sb-brand .sb-logo-full { display: none; }
+body.sb-rail .sb-brand .sb-logo-icon { display: block; }
     body.sb-rail .sb-brand .name, body.sb-rail .sb-label, body.sb-rail .sb-crumb, body.sb-rail .sb-pin, body.sb-rail .sb-grip,
     body.sb-rail .sb-hint, body.sb-rail .sb-search input, body.sb-rail .sb-search kbd, body.sb-rail .sb-search .sb-clear,
     body.sb-rail .sb-user .info, body.sb-rail .sb-pinned .sb-head .n, body.sb-rail .sb-head .bi-chevron-down { display: none; }
@@ -225,10 +259,10 @@
 </style>
 <aside class="sidebar" id="sidebar" aria-label="Main navigation">
   <div class="sb-top">
-    <a class="sb-brand" href="{{ url('admin') }}" aria-label="LEADFLOW">
-      <span class="mark text-light">LF</span>
-      <span class="name">LEADFLOW<small>CRM WORKSPACE</small></span>
-    </a>
+   <a class="sb-brand" href="{{ url('admin') }}" aria-label="LeadFrost">
+  <img class="sb-logo-full" src="{{ asset('assets/images/leadfrost-logo-white.svg') }}" alt="LeadFrost" width="168" height="38">
+  <img class="sb-logo-icon" src="{{ asset('assets/images/leadfrost-icon.svg') }}" alt="LeadFrost" width="40" height="40">
+</a>
     <button type="button" class="sb-iconbtn sb-rail-btn" id="sbRail" aria-pressed="false" aria-label="Collapse sidebar" data-tip="Collapse sidebar ( [ )"><i class="bi bi-chevron-double-left"></i></button>
   </div>
 
@@ -290,7 +324,7 @@
 
   <div class="sb-footer">
     <a class="sb-user" href="{{ route('admin.profile') }}" data-tip="{{ $sbUser->name }}">
-      <div class="avatar avatar-sm" style="background:#6366F1">{{ $sbInitials }}</div>
+      <div class="avatar avatar-sm">{{ $sbInitials }}</div>
       <div class="info">
         <div class="uname">{{ $sbUser->name }}</div>
         <div class="urole">{{ $sbRole }}</div>
@@ -309,79 +343,355 @@
 
     <!-- Topbar -->
     <header class="topbar">
-      <button class="btn-hamburger" id="hamburgerBtn"><i class="bi bi-list fs-5"></i></button>
-   
-      <div class="topbar-search">
+      <button class="btn-hamburger" id="hamburgerBtn" aria-label="Open menu"><i class="bi bi-list fs-5"></i></button>
+
+      @if ($ws)
+      {{-- Which workspace (company) am I in? --}}
+      <div class="dropdown ws-wrap">
+        <button type="button" class="ws-chip" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Workspace: {{ $ws['name'] }}">
+          <span class="ws-mark" aria-hidden="true">{{ $wsInitial }}</span>
+          <span class="ws-txt"><b>{{ $ws['name'] }}</b><small><i class="ws-dot {{ $ws['tone'] }}"></i>{{ $ws['label'] }}</small></span>
+          <i class="bi bi-chevron-down ws-caret" aria-hidden="true"></i>
+        </button>
+        <div class="dropdown-menu ws-menu">
+          <div class="ws-menu-head">
+            <span class="ws-mark lg" aria-hidden="true">{{ $wsInitial }}</span>
+            <div><b>{{ $ws['name'] }}</b><small>Your workspace</small></div>
+          </div>
+          <dl class="ws-facts">
+            <div><dt>Status</dt><dd><i class="ws-dot {{ $ws['tone'] }}"></i>{{ $ws['label'] }}</dd></div>
+            @if ($ws['plan'])<div><dt>Plan</dt><dd>{{ $ws['plan'] }}</dd></div>@endif
+            <div><dt>Seats used</dt><dd>{{ $ws['seats'] }}</dd></div>
+            @if ($ws['ends'])<div><dt>{{ $ws['endsLabel'] }}</dt><dd>{{ $ws['ends']->format('d M Y') }}</dd></div>@endif
+            <div><dt>Signed in as</dt><dd>{{ $sbUser->name }} · {{ $sbRole }}</dd></div>
+          </dl>
+        </div>
+      </div>
+      @endif
+
+      <!-- <div class="topbar-search">
         <i class="bi bi-search"></i>
         <input type="text" class="form-control" placeholder="Search leads, contacts, deals...">
-      </div>
+      </div> -->
 
       <div class="topbar-actions">
-        <!-- Notification bell: now a real dropdown fed by the global reminder poll -->
-        <div class="dropdown">
-  <button class="icon-btn" id="taskBellBtn" data-bs-toggle="dropdown" data-bs-auto-close="outside" title="Task notifications">
-    <i class="bi bi-list-check fs-5"></i>
-    <span class="notif-badge" id="taskBellCount" style="display:none"></span>
-  </button>
-  <div class="dropdown-menu dropdown-menu-end notif-dropdown" id="taskBellList" style="width:320px">
-    <div class="notif-empty">No task notifications</div>
-  </div>
-</div>
-        <div class="dropdown">
-          <button class="icon-btn" id="notifBellBtn" data-bs-toggle="dropdown" data-bs-auto-close="outside" title="Notifications">
+        {{-- Notification center: reminders + tasks, read / unread. Driven by public/assets/js/lf-notifications.js --}}
+        <div class="dropdown nc">
+          <button class="icon-btn nc-bell" id="ncBtn" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="Notifications" title="Notifications">
             <i class="bi bi-bell fs-5"></i>
-            <span class="notif-badge" id="notifBellCount" style="display:none"></span>
+            <span class="notif-badge" id="ncBadge" hidden>0</span>
           </button>
-          <div class="dropdown-menu dropdown-menu-end notif-dropdown" id="notifBellList" style="width:320px">
-            <div class="notif-empty">No reminders due right now</div>
+          <div class="dropdown-menu dropdown-menu-end nc-panel" id="ncPanel" aria-label="Notifications">
+            <div class="nc-head">
+              <div><h6>Notifications</h6><small id="ncSub">All caught up</small></div>
+              <button type="button" class="nc-link" id="ncReadAll"><i class="bi bi-check2-all"></i>Mark all as read</button>
+            </div>
+            <div class="nc-tabs" id="ncTabs" role="tablist">
+              <button type="button" role="tab" data-tab="all" class="on" aria-selected="true">All<span class="n" hidden>0</span></button>
+              <button type="button" role="tab" data-tab="reminders" aria-selected="false">Reminders<span class="n" hidden>0</span></button>
+              <button type="button" role="tab" data-tab="tasks" aria-selected="false">Tasks<span class="n" hidden>0</span></button>
+            </div>
+            <div class="nc-filter">
+              <label class="nc-switch"><input type="checkbox" id="ncUnreadOnly"><span class="track" aria-hidden="true"></span>Unread only</label>
+              <button type="button" class="nc-mute" id="ncMute" aria-label="Toggle alarm sound"><i class="bi bi-volume-up"></i></button>
+            </div>
+            <div class="nc-list" id="ncList" role="list"><div class="nc-empty"><span class="ic"><i class="bi bi-bell"></i></span><b>Loading…</b></div></div>
+            <div class="nc-foot">
+              <a href="{{ url('admin/reminders') }}"><i class="bi bi-alarm"></i>All reminders</a>
+              <a href="{{ url('admin/tasks') }}"><i class="bi bi-check2-square"></i>All tasks</a>
+            </div>
           </div>
         </div>
-        <button class="icon-btn d-none d-md-flex" data-bs-toggle="tooltip" title="Help"><i class="bi bi-question-circle fs-5"></i></button>
-        <div class="dropdown">
-          <a href="#" class="topbar-profile" data-bs-toggle="dropdown">
-            <div class="avatar avatar-sm" style="background:#6366F1">{{ strtoupper(collect(explode(' ', Auth::guard('admin')->user()->name))->map(fn($word) => substr($word, 0, 1))->join('')) }}</div>
-            <i class="bi bi-chevron-down fs-12 d-none d-sm-inline" style="color:var(--text-muted)"></i>
-          </a>
-          <ul class="dropdown-menu dropdown-menu-end">
-            <li><h6 class="dropdown-header">{{ Auth::guard('admin')->user()->name }}</h6></li>
-            <li><a class="dropdown-item" href="{{route('admin.profile')}}"><i class="bi bi-person me-2"></i>My profile</a></li>
-            @if(auth('admin')->user()->isSuperAdmin())
-            <li><a class="dropdown-item" href="{{route('admin.register')}}"><i class="bi bi-gear me-2"></i>Settings</a></li>
-            @endif
-            <li><hr class="dropdown-divider"></li>
-            <li><form id="logoutForm" method="POST" action="{{ route('admin.logout') }}" class="d-none">@csrf</form>
-<a class="dropdown-item" href="{{route('admin.logout')}}" id="logoutBtn"><i class="bi bi-box-arrow-right me-2"></i>Sign out</a></li>
-          </ul>
-        </div>
+
+        <button class="icon-btn d-none d-md-flex" data-bs-toggle="tooltip" title="Help" aria-label="Help"><i class="bi bi-question-circle fs-5"></i></button>
+    <div class="dropdown">
+  <button type="button" class="acct-trigger" id="acctBtn" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true" aria-label="Account menu for {{ $sbUser->name }}">
+    <span class="acct-av sm" aria-hidden="true">{{ $sbInitials }}<i class="acct-on"></i></span>
+    <span class="acct-who d-none d-lg-flex"><b>{{ $sbUser->name }}</b><small>{{ $sbRole }}</small></span>
+    <i class="bi bi-chevron-down acct-chev d-none d-sm-inline" aria-hidden="true"></i>
+  </button>
+
+  <div class="dropdown-menu dropdown-menu-end acct-menu acct-account" aria-labelledby="acctBtn">
+
+    <div class="acct-card">
+      <span class="acct-av lg" aria-hidden="true">{{ $sbInitials }}<i class="acct-on"></i></span>
+      <div class="acct-id">
+        <b title="{{ $sbUser->name }}">{{ $sbUser->name }}</b>
+        @if ($acEmail)<small title="{{ $acEmail }}">{{ $acEmail }}</small>@endif
+        <span class="acct-role"><i class="bi bi-{{ $sbSuper ? 'shield-check' : 'person-badge' }}" aria-hidden="true"></i>{{ $sbRole }}</span>
+      </div>
+    </div>
+
+    @if ($ws)
+    <div class="acct-ws">
+      <div class="acct-ws-top">
+        <span class="acct-ws-mark" aria-hidden="true">{{ $wsInitial }}</span>
+        <div class="acct-ws-name"><b>{{ $ws['name'] }}</b><small>Workspace</small></div>
+        <span class="acct-pill {{ $ws['tone'] }}"><i class="acct-dot"></i>{{ $ws['label'] }}</span>
+      </div>
+      <div class="acct-stats">
+        @if ($ws['plan'])<div><small>Plan</small><b>{{ $ws['plan'] }}</b></div>@endif
+        <div><small>Seats used</small><b>{{ $ws['seats'] }}</b></div>
+        @if ($ws['ends'])<div><small>{{ $ws['endsLabel'] }}</small><b>{{ $ws['ends']->format('d M Y') }}</b></div>@endif
+      </div>
+    </div>
+    @endif
+
+    <div class="acct-list">
+      <a class="dropdown-item acct-item {{ $acOnProf ? 'is-current' : '' }}" href="{{ route('admin.profile') }}" @if($acOnProf) aria-current="page" @endif>
+        <span class="acct-tile"><i class="bi bi-person" aria-hidden="true"></i></span>
+        <span class="acct-txt"><b>My profile</b><small>Name, password and preferences</small></span>
+      </a>
+      @if ($sbSuper)
+      <a class="dropdown-item acct-item" href="{{ route('admin.register') }}">
+        <span class="acct-tile"><i class="bi bi-gear" aria-hidden="true"></i></span>
+        <span class="acct-txt"><b>Settings</b><small>Team members and workspace</small></span>
+      </a>
+      @endif
+      <button type="button" class="dropdown-item acct-item" data-open-shortcuts>
+        <span class="acct-tile"><i class="bi bi-keyboard" aria-hidden="true"></i></span>
+        <span class="acct-txt"><b>Keyboard shortcuts</b><small>Press ? anywhere</small></span>
+        <kbd class="acct-kbd">?</kbd>
+      </button>
+    </div>
+
+    <div class="acct-foot">
+      <form id="logoutForm" method="POST" action="{{ route('admin.logout') }}" class="d-none">@csrf</form>
+      <a class="dropdown-item acct-item acct-out" href="{{ route('admin.logout') }}" id="logoutBtn">
+        <span class="acct-tile"><i class="bi bi-box-arrow-right" aria-hidden="true"></i></span>
+        <span class="acct-txt"><b>Sign out</b></span>
+      </a>
+    </div>
+  </div>
+</div>
       </div>
     </header>
 
     <style>
-      /* Global reminder alarm popup — lives here (not on the leads page) because
-         the modal can now appear on any page. */
-      .alarm-card { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
-      .alarm-card:last-child { margin-bottom: 0; }
-      .alarm-card .alarm-lead-name { font-weight: 700; font-size: 14px; }
-      .alarm-card .alarm-note { font-size: 12.5px; color: var(--text-muted); margin: 3px 0 10px; }
-      .alarm-card .alarm-actions { display: flex; gap: 8px; }
-      .alarm-card .alarm-actions .btn { flex: 1; padding: 7px 10px; font-size: 12.5px; }
+      /* ---------- workspace chip ---------- */
+      .topbar .ws-wrap { flex-shrink: 1; min-width: 0; }
+      .ws-chip { display: flex; align-items: center; gap: 9px; max-width: 270px; min-width: 0; border: 1px solid var(--border); background: #fff; border-radius: 12px; padding: 5px 10px 5px 6px; text-align: left; transition: border-color .12s, box-shadow .12s; }
+      .ws-chip:hover, .ws-chip[aria-expanded="true"] { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(var(--primary-rgb), .1); }
+      .ws-mark { width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(135deg, var(--primary)); color: #fff; font-weight: 800; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+      .ws-mark.lg { width: 40px; height: 40px; border-radius: 11px; font-size: 16px; }
+      .ws-txt { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+      .ws-txt b { font-size: 13px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .ws-txt small { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+      .ws-caret { font-size: 10px; color: var(--text-muted); flex-shrink: 0; }
+      .ws-dot { width: 7px; height: 7px; border-radius: 50%; background: #16A34A; display: inline-block; flex-shrink: 0; }
+      .ws-dot.warn { background: #F59E0B; } .ws-dot.bad { background: var(--danger); }
+      .ws-menu { width: 300px; padding: 0; border-radius: 14px; overflow: hidden; border-color: var(--border); box-shadow: 0 16px 40px rgba(20, 24, 60, .16); }
+      .ws-menu-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--primary-50); border-bottom: 1px solid var(--border); }
+      .ws-menu-head b { display: block; font-size: 14.5px; line-height: 1.2; word-break: break-word; }
+      .ws-menu-head small { color: var(--text-muted); font-size: 12px; }
+      .ws-facts { margin: 0; padding: 6px 16px 10px; }
+      .ws-facts > div { display: flex; justify-content: space-between; gap: 14px; padding: 8px 0; border-bottom: 1px solid #F0F1F6; font-size: 13px; }
+      .ws-facts > div:last-child { border-bottom: 0; }
+      .ws-facts dt { font-weight: 500; color: var(--text-muted); }
+      .ws-facts dd { margin: 0; font-weight: 600; text-align: right; display: flex; align-items: center; gap: 6px; justify-content: flex-end; min-width: 0; word-break: break-word; }
+      @media (max-width: 767.98px) { 
+        /*.ws-txt small { display: none; } */
+        .ws-chip { max-width: 170px; } }
+      @media (max-width: 479.98px) {
+       /*.ws-txt, .ws-caret { display: none; } */
+       .ws-chip { padding: 4px; } }
 
-      /* Topbar notification bell */
+      /* ---------- notification bell + panel ---------- */
       .icon-btn { position: relative; }
-      .notif-badge {
-        position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px;
-        background: var(--danger); color: #fff; border-radius: 20px; font-size: 10px; font-weight: 700;
-        display: flex; align-items: center; justify-content: center; line-height: 1;
+      .notif-badge { position: absolute; top: 1px; right: 1px; min-width: 17px; height: 17px; padding: 0 5px; background: var(--danger); color: #fff; border-radius: 20px; font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center; line-height: 1; border: 2px solid #fff; box-sizing: content-box; }
+      .notif-badge[hidden] { display: none !important; }
+      .nc-panel { width: 420px; max-width: calc(100vw - 16px); padding: 0; border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 20px 50px rgba(20, 24, 60, .2); overflow: hidden; }
+      .nc-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px 8px; }
+      .nc-head h6 { margin: 0; font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
+      .nc-head small { color: var(--text-muted); font-size: 12px; }
+      .nc-link { border: 0; background: transparent; color: var(--primary); font-weight: 700; font-size: 12.5px; padding: 5px 8px; border-radius: 8px; display: inline-flex; gap: 5px; align-items: center; }
+      .nc-link:hover:not(:disabled) { background: var(--primary-50); }
+      .nc-link:disabled { color: #A7ABC2; cursor: default; }
+      .nc-tabs { display: flex; gap: 2px; padding: 0 12px; border-bottom: 1px solid var(--border); }
+      .nc-tabs button { position: relative; border: 0; background: transparent; padding: 9px 10px 11px; font-size: 13px; font-weight: 600; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px; }
+      .nc-tabs button:hover { color: var(--text); }
+      .nc-tabs button.on { color: var(--primary); }
+      .nc-tabs button.on::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2.5px; border-radius: 2px; background: var(--primary); }
+      .nc-tabs .n { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--danger); color: #fff; font-size: 10.5px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+      .nc-tabs .n[hidden] { display: none; }
+      .nc-filter { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; background: #FAFBFE; border-bottom: 1px solid #F0F1F6; }
+      .nc-switch { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); cursor: pointer; margin: 0; }
+      .nc-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+      .nc-switch .track { width: 30px; height: 17px; border-radius: 99px; background: #CDD1E4; position: relative; transition: background .15s; }
+      .nc-switch .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px rgba(0, 0, 0, .2); }
+      .nc-switch input:checked + .track { background: var(--primary); }
+      .nc-switch input:checked + .track::after { transform: translateX(13px); }
+      .nc-switch input:focus-visible + .track { box-shadow: 0 0 0 3px rgba(var(--primary-rgb), .25); }
+      .nc-mute { border: 0; background: transparent; width: 28px; height: 28px; border-radius: 8px; color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; }
+      .nc-mute:hover { background: #EEF0F8; color: var(--text); }
+      .nc-list { max-height: min(62vh, 470px); overflow-y: auto; overscroll-behavior: contain; }
+      .nc-sec { display: flex; align-items: center; gap: 8px; padding: 12px 16px 6px; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+      .nc-sec em { font-style: normal; background: #EEF0F8; color: var(--text-muted); border-radius: 99px; padding: 1px 7px; font-size: 10.5px; }
+      .nc-sec.quiet { padding-top: 14px; border-top: 1px solid #F0F1F6; margin-top: 4px; }
+      .nc-item { position: relative; display: flex; align-items: flex-start; gap: 10px; padding: 12px 12px 12px 22px; border-bottom: 1px solid #F3F4F9; transition: background .12s; }
+      .nc-item:hover { background: #F8F9FD; }
+      .nc-item.unread { background: rgba(var(--primary-rgb), .045); }
+      .nc-item.unread:hover { background: rgba(var(--primary-rgb), .08); }
+      .nc-item.soft { opacity: .82; }
+      .nc-dot { position: absolute; left: 8px; top: 24px; width: 8px; height: 8px; border-radius: 50%; background: transparent; }
+      .nc-item.unread .nc-dot { background: var(--primary); }
+      .nc-av { width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; }
+      .nc-av.t0 { background: #E0E7FF; color: #3730A3; } .nc-av.t1 { background: #FCE7F3; color: #9D174D; } .nc-av.t2 { background: #DCFCE7; color: #166534; }
+      .nc-av.t3 { background: #FEF3C7; color: #92400E; } .nc-av.t4 { background: #CFFAFE; color: #155E75; } .nc-av.t5 { background: #EDE9FE; color: #5B21B6; }
+      .nc-av.task { background: #E0F2FE; color: #0369A1; font-size: 17px; }
+      .nc-main { flex: 1; min-width: 0; }
+      .nc-body { cursor: pointer; border-radius: 8px; outline: 0; }
+      .nc-body:focus-visible { box-shadow: 0 0 0 2px rgba(var(--primary-rgb), .4); }
+      .nc-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+      .nc-name { font-size: 13.5px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .nc-item.unread .nc-name { font-weight: 800; }
+      .nc-time { font-size: 11.5px; color: var(--text-muted); white-space: nowrap; flex-shrink: 0; }
+      .nc-note { font-size: 13px; color: #4B5069; margin-top: 1px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+      .nc-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+      .nc-chip { display: inline-flex; align-items: center; gap: 5px; border-radius: 99px; padding: 2px 9px; font-size: 11.5px; font-weight: 700; background: #EEF0F8; color: #5A5F7D; }
+      .nc-chip.due { background: var(--danger-bg); color: var(--danger); }
+      .nc-chip.apt { background: var(--primary-50); color: var(--primary); }
+      .nc-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+      .nc-btn { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border); background: #fff; color: var(--text); border-radius: 8px; padding: 4px 10px; font-size: 12px; font-weight: 700; transition: all .12s; }
+      .nc-btn:hover { border-color: var(--primary); color: var(--primary); }
+      .nc-btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+      .nc-btn.primary:hover { filter: brightness(1.08); color: #fff; }
+      .nc-btn.on { border-color: var(--primary); color: var(--primary); background: var(--primary-50); }
+      .nc-snz { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; padding: 8px; border-radius: 10px; background: #F3F5FC; }
+      .nc-snz button { border: 1px solid var(--border); background: #fff; border-radius: 99px; padding: 3px 11px; font-size: 12px; font-weight: 600; color: var(--text); }
+      .nc-snz button:hover { border-color: var(--primary); color: var(--primary); }
+      .nc-snz button.quiet { background: transparent; border-color: transparent; color: var(--text-muted); margin-left: auto; }
+      .nc-snz button.quiet:hover { color: var(--danger); }
+      .nc-read { border: 0; background: transparent; width: 28px; height: 28px; border-radius: 50%; color: #B3B8D0; display: inline-flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0; margin-top: 1px; transition: all .12s; }
+      .nc-read:hover { background: #E8EBF8; color: var(--primary); }
+      .nc-read.is-read { color: #22A06B; }
+      .nc-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 38px 28px; }
+      .nc-empty .ic { width: 52px; height: 52px; border-radius: 50%; background: var(--primary-50); color: var(--primary); display: inline-flex; align-items: center; justify-content: center; font-size: 22px; margin-bottom: 8px; }
+      .nc-empty b { font-size: 14.5px; }
+      .nc-empty small { color: var(--text-muted); font-size: 12.5px; max-width: 250px; }
+      .nc-foot { display: flex; justify-content: space-between; padding: 10px 16px; border-top: 1px solid var(--border); background: #FAFBFE; }
+      .nc-foot a { color: var(--primary); text-decoration: none; font-weight: 700; font-size: 12.5px; display: inline-flex; gap: 6px; align-items: center; }
+      .nc-foot a:hover { text-decoration: underline; }
+      @media (max-width: 575.98px) {
+        .nc-panel { position: fixed !important; inset: 62px 8px auto 8px !important; width: auto; transform: none !important; }
+        .nc-list { max-height: calc(100vh - 290px); }
       }
-      .notif-dropdown { padding: 6px; max-height: 360px; overflow-y: auto; }
-      .notif-dropdown .notif-item { display: flex; flex-direction: column; gap: 2px; padding: 9px 10px; border-radius: 9px; }
-      .notif-dropdown .notif-item:hover { background: var(--primary-50); }
-      .notif-dropdown .notif-item .notif-name { font-weight: 700; font-size: 13px; }
-      .notif-dropdown .notif-item .notif-note { font-size: 12px; color: var(--text-muted); }
-      .notif-dropdown .notif-item .notif-meta { font-size: 11px; color: var(--danger); font-weight: 600; }
-      .notif-dropdown .notif-item .notif-actions { display: flex; gap: 6px; margin-top: 4px; }
-      .notif-dropdown .notif-item .notif-actions .btn { font-size: 11.5px; padding: 3px 9px; border-radius: 7px; }
-      .notif-dropdown .notif-empty { padding: 20px 10px; text-align: center; font-size: 12.5px; color: var(--text-muted); }
+
+      /* ---------- "Reminder due" popup ---------- */
+      .lf-alarm .modal-dialog { max-width: 480px; }
+      .lf-alarm .modal-content { border: 0; border-radius: 20px; overflow: hidden; box-shadow: 0 24px 70px rgba(20, 24, 60, .35); }
+      .lf-alarm-head { display: flex; align-items: center; gap: 12px; padding: 16px 16px 14px 20px; background: linear-gradient(135deg, var(--primary), #818CF8); color: #fff; }
+      .lf-alarm-head .ring { width: 42px; height: 42px; border-radius: 50%; background: rgba(255, 255, 255, .2); display: inline-flex; align-items: center; justify-content: center; font-size: 19px; animation: lfRing 1.6s ease-in-out infinite; transform-origin: 50% 12%; }
+      .lf-alarm-head .ttl { flex: 1; min-width: 0; }
+      .lf-alarm-head h5 { margin: 0; font-size: 17px; font-weight: 800; }
+      .lf-alarm-head small { opacity: .85; font-size: 12.5px; }
+      .lf-iconbtn { border: 0; background: rgba(255, 255, 255, .16); color: #fff; width: 32px; height: 32px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; }
+      .lf-iconbtn:hover { background: rgba(255, 255, 255, .3); }
+      @keyframes lfRing { 0%, 60%, 100% { transform: rotate(0); } 10% { transform: rotate(14deg); } 20% { transform: rotate(-12deg); } 30% { transform: rotate(9deg); } 40% { transform: rotate(-6deg); } 50% { transform: rotate(3deg); } }
+      @media (prefers-reduced-motion: reduce) { .lf-alarm-head .ring { animation: none; } }
+      .lf-alarm-body { padding: 14px 16px 4px; max-height: 52vh; overflow-y: auto; }
+      .lf-acard { display: flex; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 14px; margin-bottom: 10px; background: #fff; }
+      .lf-acard .nc-av { width: 42px; height: 42px; font-size: 14px; }
+      .lf-acard .mid { flex: 1; min-width: 0; }
+      .lf-acard .top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+      .lf-acard .top b { font-size: 15px; font-weight: 800; }
+      .lf-acard .top span { font-size: 12px; color: var(--danger); font-weight: 700; white-space: nowrap; }
+      .lf-acard .note { font-size: 13.5px; color: #4B5069; margin-top: 2px; word-break: break-word; }
+      .lf-acard .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 11px; }
+      .lf-acard .nc-btn { padding: 6px 12px; font-size: 12.5px; }
+      .lf-alarm-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px 16px; }
+      @media (max-width: 575.98px) { .lf-alarm-foot .btn { flex: 1; } }
+      /* ---------- trigger ---------- */
+  .acct-trigger { display: inline-flex; align-items: center; gap: 9px; border: 1px solid transparent; background: transparent; border-radius: 12px; padding: 4px 8px 4px 4px; color: var(--text); outline: 0; transition: background .12s, border-color .12s, box-shadow .12s; }
+  .acct-trigger:hover { background: var(--bg); }
+  .acct-trigger[aria-expanded="true"] { background: var(--primary-50); border-color: var(--primary-100); }
+  .acct-trigger:focus-visible { box-shadow: 0 0 0 3px rgba(var(--primary-rgb), .3); }
+  .acct-who { flex-direction: column; line-height: 1.15; text-align: left; min-width: 0; }
+  .acct-who b { font-size: 13px; font-weight: 700; max-width: 140px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .acct-who small { font-size: 11px; color: var(--text-muted); }
+  .acct-chev { font-size: 10px; color: var(--text-muted); transition: transform .18s; }
+  .acct-trigger[aria-expanded="true"] .acct-chev { transform: rotate(180deg); }
+
+  /* ---------- avatar ---------- */
+  .acct-av { position: relative; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; letter-spacing: .02em; background: linear-gradient(135deg, var(--primary), var(--primary-light)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
+  .acct-av.sm { width: 34px; height: 34px; border-radius: 50%; font-size: 12.5px; }
+  .acct-av.lg { width: 54px; height: 54px; border-radius: 16px; font-size: 19px; }
+  .acct-on { position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: var(--success); border: 2px solid #fff; box-sizing: content-box; }
+  .acct-av.sm .acct-on { right: -2px; bottom: -2px; }
+
+  /* ---------- menu shell ---------- */
+  .acct-menu { padding: 0; border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-lg); overflow: hidden; margin-top: 8px !important; }
+  .acct-menu.show { animation: acctIn .14s ease-out; }
+  @keyframes acctIn { from { opacity: 0; transform: translateY(-4px) scale(.985); } to { opacity: 1; transform: none; } }
+  .acct-account { width: 330px; max-width: calc(100vw - 16px); }
+  .acct-help { width: 310px; max-width: calc(100vw - 16px); }
+
+  /* ---------- account header ---------- */
+  .acct-card { display: flex; align-items: center; gap: 14px; padding: 18px 18px 16px; background: linear-gradient(180deg, var(--primary-50), #fff); }
+  .acct-id { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .acct-id b { font-size: 15.5px; font-weight: 800; color: var(--text); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .acct-id small { font-size: 12.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .acct-role { align-self: flex-start; margin-top: 5px; display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 99px; background: #fff; border: 1px solid var(--primary-100); color: #B4400F; font-size: 11.5px; font-weight: 700; }
+
+  /* ---------- workspace card ---------- */
+  .acct-ws { margin: 0 12px 6px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
+  .acct-ws-top { display: flex; align-items: center; gap: 10px; }
+  .acct-ws-mark { width: 32px; height: 32px; border-radius: 9px; background: var(--sidebar-bg); color: #fff; font-weight: 800; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .acct-ws-name { min-width: 0; flex: 1; line-height: 1.2; }
+  .acct-ws-name b { display: block; font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .acct-ws-name small { font-size: 11.5px; color: var(--text-muted); }
+  .acct-pill { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; padding: 3px 9px; border-radius: 99px; font-size: 11.5px; font-weight: 700; background: var(--success-bg); color: #116B34; }
+  .acct-pill .acct-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); }
+  .acct-pill.warn { background: var(--warning-bg); color: #8F4A05; } .acct-pill.warn .acct-dot { background: var(--warning); }
+  .acct-pill.bad { background: var(--danger-bg); color: #A51B1B; } .acct-pill.bad .acct-dot { background: var(--danger); }
+  .acct-stats { display: flex; gap: 6px; margin-top: 11px; padding-top: 11px; border-top: 1px dashed var(--border); }
+  .acct-stats > div { flex: 1; min-width: 0; line-height: 1.25; }
+  .acct-stats small { display: block; font-size: 11px; color: var(--text-muted); }
+  .acct-stats b { display: block; font-size: 12.5px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ---------- rows ---------- */
+  .acct-list { padding: 6px; }
+  .acct-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--text); text-align: left; white-space: normal; outline: 0; transition: background .1s; }
+  .acct-item:hover, .acct-item:focus { background: var(--bg); color: var(--text); }
+  .acct-item:focus-visible { box-shadow: inset 0 0 0 2px rgba(var(--primary-rgb), .45); }
+  .acct-item:active { background: #EAF0F6; color: var(--text); }
+  .acct-item.is-current { background: var(--primary-50); }
+  .acct-tile { width: 34px; height: 34px; border-radius: 9px; background: var(--bg); color: var(--text); display: inline-flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; transition: background .1s, color .1s; }
+  .acct-item:hover .acct-tile, .acct-item:focus .acct-tile { background: #fff; box-shadow: 0 0 0 1px var(--border); color: var(--primary); }
+  .acct-item.is-current .acct-tile { background: #fff; color: var(--primary); box-shadow: 0 0 0 1px var(--primary-100); }
+  .acct-txt { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.25; }
+  .acct-txt b { font-size: 13.5px; font-weight: 600; }
+  .acct-txt small { font-size: 12px; color: var(--text-muted); }
+  .acct-ext { font-size: 11px; color: var(--text-muted); }
+  .acct-kbd, .acct-sc kbd { font: 600 11px/1 inherit; font-family: inherit; min-width: 22px; height: 22px; padding: 0 7px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; background: #fff; color: var(--text); border: 1px solid var(--border); border-bottom-width: 2px; box-shadow: none; }
+
+  .acct-foot { padding: 6px; border-top: 1px solid var(--border); background: #FBFCFD; }
+  .acct-out .acct-tile { background: var(--danger-bg); color: var(--danger); }
+  .acct-out .acct-txt b { color: var(--danger); }
+  .acct-out:hover, .acct-out:focus { background: var(--danger-bg); }
+  .acct-out:hover .acct-tile, .acct-out:focus .acct-tile { background: #fff; color: var(--danger); box-shadow: 0 0 0 1px #F5C2C2; }
+
+  /* ---------- help ---------- */
+  .acct-help-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: linear-gradient(180deg, var(--primary-50), #fff); border-bottom: 1px solid var(--border); }
+  .acct-help-head b, .acct-mh h5 { display: block; font-size: 14.5px; font-weight: 800; margin: 0; color: var(--text); }
+  .acct-help-head small, .acct-mh small { color: var(--text-muted); font-size: 12px; }
+  .acct-help-ic { width: 38px; height: 38px; border-radius: 11px; background: var(--primary); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+
+  /* ---------- shortcuts modal ---------- */
+  .acct-modal .modal-dialog { max-width: 440px; }
+  .acct-modal .modal-content { border: 0; border-radius: 16px; overflow: hidden; box-shadow: var(--shadow-lg); }
+  .acct-mh { display: flex; align-items: center; gap: 12px; padding: 16px 16px 14px 18px; background: linear-gradient(180deg, var(--primary-50), #fff); border-bottom: 1px solid var(--border); }
+  .acct-mh > div { flex: 1; min-width: 0; }
+  .acct-x { width: 32px; height: 32px; border: 0; border-radius: 9px; background: transparent; color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; outline: 0; }
+  .acct-x:hover { background: var(--bg); color: var(--text); }
+  .acct-x:focus-visible { box-shadow: 0 0 0 3px rgba(var(--primary-rgb), .3); }
+  .acct-mb { padding: 6px 18px 16px; max-height: 70vh; overflow-y: auto; }
+  .acct-sc-group { margin-top: 14px; padding-bottom: 6px; font-size: 11px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--text-muted); }
+  .acct-sc { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 8px 0; font-size: 13.5px; color: var(--text); border-bottom: 1px solid #EEF1F5; }
+  .acct-sc:last-child { border-bottom: 0; }
+  .acct-sc .keys { display: inline-flex; gap: 4px; flex-shrink: 0; }
+
+  @media (prefers-reduced-motion: reduce) { .acct-menu.show { animation: none; } .acct-chev, .acct-item, .acct-tile { transition: none; } }
     </style>
 
 <script>
@@ -732,8 +1042,9 @@
   function wire() {
     if (wired) return;
     wired = true;
-    mirror("notifBellCount", "reminders");
-    mirror("taskBellCount", "tasks");
+    // Badges come from the notification center (public/assets/js/lf-notifications.js).
+    window.addEventListener("lf:notif-counts", function (e) { setBadge("reminders", e.detail.reminders, "danger"); setBadge("tasks", e.detail.tasks, "danger"); });
+    if (window.LFNotifications) { var c = window.LFNotifications.counts(); setBadge("reminders", c.reminders, "danger"); setBadge("tasks", c.tasks, "danger"); }
     requestAnimationFrame(function () { document.body.classList.add("sb-ready"); });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire); else wire();
@@ -746,4 +1057,6 @@
     isPinned: function (k) { return st.pins.indexOf(k) >= 0; },
   };
 })();
+
+
 </script>

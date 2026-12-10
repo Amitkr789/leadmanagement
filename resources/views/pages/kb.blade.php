@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'Knowledge Base | Dalal Adda')
+@section('title', 'Knowledge Base | LeadFrost')
 
 @section('content')
 
