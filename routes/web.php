@@ -371,15 +371,6 @@ Route::post('/admin/meta/webhook', [MetaLeadController::class, 'webhookReceive']
 Route::get('/admin/whatsapp/webhook', [WhatsAppWebhookController::class, 'verify']);
 Route::post('/admin/whatsapp/webhook', [WhatsAppWebhookController::class, 'receive']);
 
-Route::get('/admin/test-notify', function () {
-
-    $admin = \App\Models\Admin::first();
-    $task = \App\Models\Task::first();
-
-    $admin->notify(new \App\Notifications\TaskAssignedNotification($task));
-
-    return 'Done';
-});
 
 
 Route::prefix('admin')
