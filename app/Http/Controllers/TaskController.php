@@ -16,8 +16,11 @@ use App\Notifications\TaskCommentedNotification;
 use App\Notifications\TaskStatusUpdatedNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class TaskController extends Controller
 {
@@ -33,7 +36,10 @@ class TaskController extends Controller
         $admin = auth('admin')->user();
 
         return view('pages.tasks.index', [
-            'admins'       => Admin::where('status', 'active')->orderBy('name')->get(['id', 'name']),
+            // the assignee list only ever holds people of the SAME company
+            'admins'       => $admin->tenant_id
+                ? Admin::withoutGlobalScopes()->where('tenant_id', $admin->tenant_id)->where('status', 'active')->orderBy('name')->get(['id', 'name'])
+                : collect(),
             'priorities'   => self::PRIORITIES,
             'statuses'     => self::STATUSES,
             'isSuperAdmin' => $admin->isSuperAdmin(),
@@ -87,7 +93,7 @@ class TaskController extends Controller
             'description'  => 'nullable|string',
             'priority'     => 'required|in:' . implode(',', self::PRIORITIES),
             'due_date'     => 'nullable|date',
-            'assigned_to'  => 'required|exists:admins,id',
+            'assigned_to'  => ['required', $this->assigneeRule($admin)],
             'related_type' => 'nullable|in:deal,lead,contact',
             'related_id'   => 'nullable|integer',
         ]);
@@ -133,7 +139,7 @@ class TaskController extends Controller
             'description'  => 'nullable|string',
             'priority'     => 'required|in:' . implode(',', self::PRIORITIES),
             'due_date'     => 'nullable|date',
-            'assigned_to'  => 'required|exists:admins,id',
+            'assigned_to'  => ['required', $this->assigneeRule($admin)],
             'related_type' => 'nullable|in:deal,lead,contact',
             'related_id'   => 'nullable|integer',
         ]);
@@ -258,7 +264,7 @@ class TaskController extends Controller
         $like  = '%' . addcslashes($q, '%_\\') . '%';
 
         if ($type === 'deal' && class_exists(Deal::class)) {
-            $query = Deal::visibleTo($admin)->with('company:id,name')->latest('id');
+            $query = $this->tenantRecords(Deal::class, $admin)->with('company:id,name')->latest('id');
             if ($id) {
                 $query->whereKey($id);
             } elseif ($q !== '') {
@@ -272,7 +278,7 @@ class TaskController extends Controller
                 'company' => $d->company?->name,
             ]);
         } elseif ($type === 'lead') {
-            $query = Lead::visibleTo($admin)->with('company:id,name')->latest('id');
+            $query = $this->tenantRecords(Lead::class, $admin)->with('company:id,name')->latest('id');
             if ($id) {
                 $query->whereKey($id);
             } elseif ($q !== '') {
@@ -286,7 +292,7 @@ class TaskController extends Controller
                 'company' => $l->company?->name ?? $l->company_name,
             ]);
         } elseif ($type === 'contact') {
-            $query = Contact::visibleTo($admin)->with('company:id,name')->latest('id');
+            $query = $this->tenantRecords(Contact::class, $admin)->with('company:id,name')->latest('id');
             if ($id) {
                 $query->whereKey($id);
             } elseif ($q !== '') {
@@ -394,13 +400,13 @@ class TaskController extends Controller
         $data = $request->validate([
             'ids'         => 'required|array|min:1',
             'ids.*'       => 'integer',
-            'assigned_to' => 'required|exists:admins,id',
+            'assigned_to' => ['required', $this->assigneeRule($admin)],
         ]);
 
-        $assignee = Admin::findOrFail($data['assigned_to']);
+        $assignee = Admin::withoutGlobalScopes()->where('tenant_id', $admin->tenant_id)->findOrFail($data['assigned_to']);
         $changed  = 0;
 
-        foreach (Task::whereIn('id', $data['ids'])->get() as $task) {
+        foreach (Task::visibleTo($admin)->whereIn('id', $data['ids'])->get() as $task) {
             if ((int) $task->assigned_to === (int) $assignee->id) {
                 continue;
             }
@@ -455,7 +461,7 @@ class TaskController extends Controller
             'ids.*' => 'integer',
         ])['ids'];
 
-        $tasks = Task::whereIn('id', $ids)->get();
+        $tasks = Task::visibleTo($admin)->whereIn('id', $ids)->get();
 
         foreach ($tasks as $task) {
             foreach ($task->attachments as $attachment) {
@@ -476,11 +482,11 @@ class TaskController extends Controller
         $admin = auth('admin')->user();
 
         $data = $request->validate([
-            'task_id' => 'required|exists:tasks,id',
+            'task_id' => 'required|integer',
             'comment' => 'required|string|max:5000',
         ]);
 
-        $task = Task::findOrFail($data['task_id']);
+        $task = Task::inTenant($admin->tenant_id)->findOrFail($data['task_id']);
 
         if (!$task->canBeUpdatedBy($admin)) {
             return response()->json(['success' => false, 'message' => 'You cannot comment on this task.'], 403);
@@ -514,11 +520,11 @@ class TaskController extends Controller
         $admin = auth('admin')->user();
 
         $data = $request->validate([
-            'task_id' => 'required|exists:tasks,id',
+            'task_id' => 'required|integer',
             'title'   => 'required|string|max:255',
         ]);
 
-        $task = Task::findOrFail($data['task_id']);
+        $task = Task::inTenant($admin->tenant_id)->findOrFail($data['task_id']);
 
         if (!$task->canBeUpdatedBy($admin)) {
             return response()->json(['success' => false, 'message' => 'You cannot edit this task.'], 403);
@@ -584,11 +590,11 @@ class TaskController extends Controller
         $admin = auth('admin')->user();
 
         $data = $request->validate([
-            'task_id' => 'required|exists:tasks,id',
+            'task_id' => 'required|integer',
             'file'    => 'required|file|max:10240', // 10MB
         ]);
 
-        $task = Task::findOrFail($data['task_id']);
+        $task = Task::inTenant($admin->tenant_id)->findOrFail($data['task_id']);
 
         if (!$task->canBeUpdatedBy($admin)) {
             return response()->json(['success' => false, 'message' => 'You cannot upload files to this task.'], 403);
@@ -618,6 +624,9 @@ class TaskController extends Controller
     {
         $admin = auth('admin')->user();
         $task = $attachment->task;
+
+        // a file of another company's task is simply not there for this admin
+        abort_unless($task && $task->belongsToTenantOf($admin), 404);
 
         if (!$admin->isSuperAdmin() && (int) $attachment->admin_id !== (int) $admin->id) {
             return response()->json(['success' => false, 'message' => 'You can only remove files you uploaded.'], 403);
@@ -710,17 +719,52 @@ class TaskController extends Controller
         }
 
         if ($type === 'deal') {
-            $deal  = Deal::visibleTo($admin)->findOrFail($id);
+            $deal  = $this->tenantRecords(Deal::class, $admin)->findOrFail($id);
             $links = ['deal_id' => $deal->id, 'lead_id' => null, 'contact_id' => null, 'company_id' => $deal->company_id];
         } elseif ($type === 'lead') {
-            $lead  = Lead::visibleTo($admin)->findOrFail($id);
+            $lead  = $this->tenantRecords(Lead::class, $admin)->findOrFail($id);
             $links = ['deal_id' => null, 'lead_id' => $lead->id, 'contact_id' => $lead->contact_id, 'company_id' => $lead->company_id];
         } else {
-            $contact = Contact::visibleTo($admin)->findOrFail($id);
+            $contact = $this->tenantRecords(Contact::class, $admin)->findOrFail($id);
             $links   = ['deal_id' => null, 'lead_id' => null, 'contact_id' => $contact->id, 'company_id' => $contact->company_id];
         }
 
         return $links;
+    }
+
+    /**
+     * The "visibleTo" query of a deal / lead / contact, narrowed to the admin's company: by tenant_id when the
+     * table has one, otherwise by the admin who created the row. A table with neither shows nothing
+     * (and says so in the log) rather than records of other companies.
+     */
+    private function tenantRecords(string $modelClass, Admin $admin)
+    {
+        $query = $modelClass::visibleTo($admin);
+        $table = (new $modelClass)->getTable();
+
+        if (! $admin->tenant_id) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        if (Schema::hasColumn($table, 'tenant_id')) {
+            return $query->where($table . '.tenant_id', $admin->tenant_id);
+        }
+
+        if (Schema::hasColumn($table, 'created_by')) {
+            return $query->whereIn($table . '.created_by', function ($sub) use ($admin) {
+                $sub->select('id')->from('admins')->where('tenant_id', $admin->tenant_id);
+            });
+        }
+
+        Log::warning("Task record picker hid {$modelClass}: table '{$table}' has no tenant_id or created_by column to scope by.");
+
+        return $query->whereRaw('1 = 0');
+    }
+
+    /** The assignee must be an admin of the signed-in admin's own company. */
+    private function assigneeRule(Admin $admin)
+    {
+        return Rule::exists('admins', 'id')->where('tenant_id', $admin->tenant_id ?: 0);
     }
 
     /** "deal "Sharma Traders — 50 units"" — used in the activity log. */

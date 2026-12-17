@@ -87,7 +87,14 @@ class Tenant extends Model
     {
         return $this->admins()->count();
     }
-
+/**
+ * Branch feature has been removed.
+ * Each tenant now has one CompanyConsole workspace.
+ */
+public function branchesUsed(): int
+{
+    return 0;
+}
 
     public function hasFreeSeat(): bool
     {

@@ -16,9 +16,7 @@
     $usable   = $tenant->isUsable();
     $endDate  = $state === 'trial' ? $tenant->trial_ends_at : ($state === 'active' ? $tenant->subscription_ends_at : null);
     $seatMax  = $plan?->max_users;
-    $brMax    = $plan?->max_branches;
     $seatUsed = $tenant->seatsUsed();
-    $brUsed   = $tenant->branchesUsed();
     $maxSaved = (float) ($plans->map(fn ($p) => (float) $p->yearly_savings_months)->max() ?? 0);
     $own      = $usable && $plan ? collect($plan->features ?? [])->filter(fn ($k) => isset($modules[$k]))->values() : collect();
     $startTab = in_array($state, ['none', 'expired', 'suspended'], true) ? 'plans' : 'overview';
