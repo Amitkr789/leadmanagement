@@ -96,13 +96,7 @@ class Tenant extends Model
         return $limit === null || $this->seatsUsed() < $limit;
     }
 
-    public function hasFreeBranch(): bool
-    {
-        $limit = $this->branchLimit();
-
-        return $limit === null || $this->branchesUsed() < $limit;
-    }
-
+   
     /*
     |--------------------------------------------------------------------------
     | Feature / module access

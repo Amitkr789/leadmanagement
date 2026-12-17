@@ -33,7 +33,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-<link href="{{ asset('assets/css/landing.css') }}?v=2" rel="stylesheet">
+<link href="{{ asset('assets/css/landing.css') }}?v=3" rel="stylesheet">
 </head>
 <body>
 <a class="lf-skip" href="#main">Skip to content</a>
@@ -379,6 +379,6 @@
   </div>
 </footer>
 
-<script src="{{ asset('assets/js/landing.js') }}?v=2" defer></script>
+<script src="{{ asset('assets/js/landing.js') }}?v=3" defer></script>
 </body>
 </html>
