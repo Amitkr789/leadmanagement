@@ -14,6 +14,7 @@
         <th style="width: 40px;"><input type="checkbox" class="form-check-input" id="modCheckAll" aria-label="Select all"></th>
         <th>Module</th>
         <th>Key</th>
+        <th>Availability</th>
         <th>Used in</th>
         <th class="text-center">Active</th>
         <th class="text-end">Actions</th>
@@ -22,9 +23,12 @@
     <tbody>
       @foreach ($modules as $m)
         @php($used = $m->used_in ?? collect())
+        @php($st = $m->status ?: 'live')
         <tr class="js-mod-row"
             data-search="{{ mb_strtolower($m->label . ' ' . $m->key . ' ' . $m->description) }}"
-            data-active="{{ $m->is_active ? 1 : 0 }}">
+            data-active="{{ $m->is_active ? 1 : 0 }}"
+            data-status="{{ $st }}"
+            data-int="{{ $m->is_integration ? 1 : 0 }}">
           <td>
             <input type="checkbox" class="form-check-input js-mod-check" value="{{ $m->id }}"
                    aria-label="Select {{ $m->label }}" @disabled($used->count() > 0)
@@ -32,14 +36,29 @@
           </td>
           <td>
             <div class="d-flex align-items-center gap-3">
-              <span class="mm-tile"><i class="bi {{ $m->icon }}"></i></span>
+              <span class="mm-tile" @if ($m->is_integration && $m->brand_bg) style="background: {{ $m->brand_bg }}; color: {{ $m->brand_fg ?: '#4338CA' }}" @endif><i class="bi {{ $m->icon }}"></i></span>
               <div>
-                <div class="fw-semibold">{{ $m->label }}</div>
+                <div class="fw-semibold">
+                  {{ $m->label }}
+                  @if ($m->is_integration)<span class="mm-chip ms-1" title="Shown in the Integrations hub"><i class="bi bi-plug"></i>{{ config('integrations.categories.' . ($m->integration_category ?: 'other') . '.0', 'Integration') }}</span>@endif
+                </div>
                 <div class="caption">{{ $m->description ?: 'No description' }}</div>
               </div>
             </div>
           </td>
           <td><code class="mm-key">{{ $m->key }}</code></td>
+          <td>
+            <div class="dropdown">
+              <button type="button" class="btn btn-sm btn-light border dropdown-toggle mm-avail {{ $st }}" data-bs-toggle="dropdown" aria-expanded="false">
+                <span class="mm-dot"></span>{{ \App\Models\PlanModule::STATUSES[$st] ?? 'Live' }}
+              </button>
+              <ul class="dropdown-menu shadow-sm">
+                @foreach (\App\Models\PlanModule::STATUSES as $k => $lbl)
+                  <li><button type="button" class="dropdown-item js-mod-avail {{ $st === $k ? 'active' : '' }}" data-status="{{ $k }}" data-url="{{ route('console.modules.availability', $m) }}">{{ $lbl }}</button></li>
+                @endforeach
+              </ul>
+            </div>
+          </td>
           <td>
             @if ($used->count())
               <span class="status tone-primary" title="{{ $used->implode(', ') }}">{{ $used->count() }} {{ Str::plural('plan', $used->count()) }}</span>
@@ -57,7 +76,7 @@
           <td class="text-end text-nowrap">
             <button type="button" class="btn btn-sm btn-light border js-mod-open" title="Edit module"
                     data-update-url="{{ route('console.modules.update', $m) }}"
-                    data-module="{{ json_encode($m->only(['key', 'label', 'description', 'icon', 'is_active'])) }}">
+                    data-module="{{ json_encode($m->only(['key', 'label', 'description', 'icon', 'is_active', 'status', 'is_integration', 'integration_category', 'integration_provider', 'brand_bg', 'brand_fg'])) }}">
               <i class="bi bi-pencil"></i>
             </button>
             <button type="button" class="btn btn-sm btn-light border text-danger js-mod-delete" title="Delete module"

@@ -111,7 +111,6 @@
   .lh-rem-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--text); }
   .lh-rem-chip.late { color: var(--danger); }
   .lh-count { display: inline-flex; min-width: 24px; justify-content: center; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #EEF0F7; color: var(--text-muted); }
-  .lh-count.hot { background: var(--danger-bg); color: var(--danger); }
   .lh-rowbtn { width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: var(--text-muted); }
   .lh-rowbtn:hover { background: var(--primary-50); color: var(--primary); }
   .lh-plus { width: 34px; height: 34px; border-radius: 50%; border: 1.5px dashed #B9BDD3; background: #fff; color: var(--primary); font-size: 16px; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; transition: all .12s; }
@@ -297,7 +296,7 @@
   .lh-colrow .grip { color: #B3B7C7; cursor: grab; }
   @media (max-width: 767.98px) { .lh-cols { grid-template-columns: 1fr; } }
 
-  /* ---- assign / view-as (kept from the old page; used by pickers) ---- */
+  /* ---- share card ---- */
   .share-lead-card { width: 340px; border-radius: 18px; overflow: hidden; background: #fff; border: 1px solid var(--border); box-shadow: var(--shadow-lg); font-family: inherit; }
   .share-lead-card .slc-header { background: linear-gradient(135deg, var(--primary) 0%, #4338CA 100%); padding: 22px 20px 44px; color: #fff; position: relative; }
   .share-lead-card .slc-brand { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; opacity: .85; font-weight: 700; }
@@ -427,6 +426,7 @@
 
       <div id="lhPaneAbout"></div>
 
+      <!-- notes + follow-ups: rendered by the reusable LFActivity component (public/assets/js/lf-activity.js) -->
       <div id="lhPaneActivity" class="d-none"><div id="lhActivity"></div></div>
 
       <div id="lhPaneFiles" class="d-none">
@@ -445,77 +445,6 @@
         <div class="lh-sect" id="ldAttachments"></div>
       </div>
 
-    </div>
-  </div>
-
-  <!-- Floating, draggable composer (Note / Follow-up) -->
-  <div class="lh-win is-note" id="lhWin" role="dialog" aria-label="Add note" hidden>
-    <div class="lh-win-h" id="lhWinHandle" tabindex="0" title="Drag to move · double-click to reset">
-      <button type="button" class="lh-win-ic" data-win="min" title="Minimize" aria-label="Minimize"><i class="bi bi-chevron-down"></i></button>
-      <div class="lh-win-modes" id="lhWinModes" role="tablist">
-        <button type="button" role="tab" data-mode="note" class="on"><i class="bi bi-sticky"></i>Note</button>
-        <button type="button" role="tab" data-mode="fu"><i class="bi bi-alarm"></i>Follow-up</button>
-      </div>
-      <div class="sp"><i class="bi bi-grip-horizontal"></i></div>
-      <button type="button" class="lh-win-ic" data-win="big" title="Expand" aria-label="Expand"><i class="bi bi-arrows-angle-expand"></i></button>
-      <button type="button" class="lh-win-ic" data-win="close" title="Close" aria-label="Close"><i class="bi bi-x-lg"></i></button>
-    </div>
-    <div class="lh-win-body">
-      <div class="lh-win-for"><span class="lbl">For</span><span class="lh-for-chip" id="lhWinFor"></span></div>
-
-      <div class="lh-win-ed">
-        <textarea id="lhWinText" maxlength="1000" rows="4" aria-label="Text"></textarea>
-        <div class="lh-win-tools only-note">
-          <button type="button" data-fmt="b" title="Bold (Ctrl+B)" aria-label="Bold"><i class="bi bi-type-bold"></i></button>
-          <button type="button" data-fmt="i" title="Italic (Ctrl+I)" aria-label="Italic"><i class="bi bi-type-italic"></i></button>
-          <button type="button" data-fmt="s" title="Strikethrough" aria-label="Strikethrough"><i class="bi bi-type-strikethrough"></i></button>
-          <button type="button" data-fmt="list" title="Bulleted list" aria-label="Bulleted list"><i class="bi bi-list-ul"></i></button>
-          <button type="button" data-fmt="link" title="Insert link" aria-label="Insert link"><i class="bi bi-link-45deg"></i></button>
-          <span class="cnt" id="lhWinCount">0 / 1000</span>
-        </div>
-        <div class="lh-win-tools only-fu"><span class="cnt" id="lhWinCountFu">0 / 1000</span></div>
-      </div>
-
-      <!-- follow-up mode: when + type -->
-      <div class="lh-win-sec only-fu">
-        <div class="lh-win-lbl">When</div>
-        <div class="lh-chips" id="lhWinChips"></div>
-        <div class="lh-win-dt">
-          <input type="date" class="form-control" data-wd aria-label="Date">
-          <input type="time" class="form-control" data-wt aria-label="Time">
-        </div>
-        <div class="lh-win-sum"><i class="bi bi-calendar-check"></i><span id="lhWinSum"></span></div>
-        <div class="lh-win-lbl" style="margin-top:14px">Type</div>
-        <div class="apt-type-group" id="lhWinApt">
-          <div class="apt-type-option"><input type="radio" name="lhWinApt" id="lhAptAny" value="" checked><label for="lhAptAny"><i class="bi bi-alarm"></i>Any</label></div>
-          <div class="apt-type-option"><input type="radio" name="lhWinApt" id="lhAptWa" value="whatsapp"><label for="lhAptWa"><i class="bi bi-whatsapp"></i>WhatsApp</label></div>
-          <div class="apt-type-option"><input type="radio" name="lhWinApt" id="lhAptMeet" value="meeting"><label for="lhAptMeet"><i class="bi bi-camera-video"></i>Meeting</label></div>
-        </div>
-      </div>
-
-      <!-- both modes: related records -->
-      <div class="lh-win-sec">
-        <button type="button" class="lh-win-relbtn" id="lhWinRelBtn" aria-expanded="false"></button>
-        <div class="lh-win-rellist d-none" id="lhWinRelList"></div>
-      </div>
-
-      <!-- note mode: optional follow-up -->
-      <div class="lh-win-sec only-note">
-        <div class="lh-win-fucheck">
-          <input type="checkbox" class="form-check-input m-0" id="lhWinFuCheck">
-          <label for="lhWinFuCheck">Create a follow-up reminder</label>
-          <button type="button" class="lh-whenbtn" id="lhWinWhenBtn"></button>
-        </div>
-        <div class="lh-win-dt d-none" id="lhWinNoteDt">
-          <input type="date" class="form-control" data-wd aria-label="Follow-up date">
-          <input type="time" class="form-control" data-wt aria-label="Follow-up time">
-        </div>
-      </div>
-
-      <div class="lh-win-foot">
-        <span class="lh-win-msg" id="lhWinMsg" role="alert"></span>
-        <button type="button" class="btn btn-primary btn-sm" id="lhWinSubmit">Create note</button>
-      </div>
     </div>
   </div>
 </div>
@@ -609,6 +538,9 @@
 <!-- html2canvas turns the share card into a PNG. -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
+{{-- Reusable notes + follow-ups (safe to include twice: it only renders once per page) --}}
+@include('partials.activity-assets')
+
 <script>
   window.LEAD_PAGE_DATA = {
     admins: @json($admins),
@@ -622,17 +554,12 @@
     routes: {
       data: '{{ route('leads.data') }}',
       store: '{{ route('leads.store') }}',
-      update: '{{ url('admin/leads') }}/__ID__',
       destroy: '{{ url('admin/leads') }}/__ID__',
       show: '{{ url('admin/leads') }}/__ID__',
       patch: '{{ url('admin/leads') }}/__ID__',
       togglePin: '{{ url('admin/leads') }}/__ID__/toggle-pin',
-      updateType: '{{ url('admin/leads') }}/__ID__/type',
       bulkDelete: '{{ route('leads.bulkDestroy') }}',
       bulkType: '{{ route('leads.bulkType') }}',
-      reminderStore: '{{ route('leads.reminders.store') }}',
-      reminderStatus: '{{ url('admin/leads/reminders') }}/__ID__/status',
-      reminderDestroy: '{{ url('admin/leads/reminders') }}/__ID__',
       attachmentStore: '{{ route('leads.attachments.store') }}',
       attachmentDestroy: '{{ url('admin/leads/attachments') }}/__ID__',
       contactsSearch: '{{ route('leads.contacts.search') }}',
@@ -642,7 +569,6 @@
       companyUpdate: '{{ url('admin/leads/companies') }}/__ID__',
       dealsSearch: '{{ route('leads.deals.search') }}',
       profile: '{{ url('admin/leads') }}/__ID__/view',
-      reminderUpdate: '{{ url('admin/leads/reminders') }}/__ID__',
       deal: '{{ url('admin/deals') }}?deal=__ID__',
       dealsIndex: '{{ url('admin/deals') }}',
       contactOpen: '{{ url('admin/contacts') }}?id=__ID__',
@@ -654,6 +580,8 @@
      Leads workspace (HubSpot-style): Table + Board, record drawer with inline editing,
      Contact -> Company -> Lead create flow, column chooser.
 
+     Notes + follow-ups (list, floating composer, snooze …) live in the reusable component
+     /assets/js/lf-activity.js  (window.LFActivity). E-mail composer: window.LFMail.
      The reminder ALARM POPUP + 30s poll live in /js/global-reminders.js. This page
      exposes window.openLeadDetailById so that script can open a lead without a reload.
      ========================================================================== */
@@ -731,16 +659,6 @@
     return l;
   }
   function ymd(dt) { return dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0"); }
-  function dayLabel(dateStr) {
-    if (!dateStr) return "";
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    const d = new Date(dateStr + "T00:00:00");
-    const diff = Math.round((d - today) / 86400000);
-    if (diff === 0) return "Today";
-    if (diff === 1) return "Tomorrow";
-    if (diff === -1) return "Yesterday";
-    return d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
-  }
   function ago(iso) {
     if (!iso) return "";
     const t = new Date(iso).getTime();
@@ -796,13 +714,17 @@
   const url = (key, id) => CFG.routes[key].replace("__ID__", id);
   const firstErr = (res, fb) => (res && (res.message || (res.errors && Object.values(res.errors)[0][0]))) || fb;
 
+  /* reusable components (loaded by partials.activity-assets / partials.mail-composer) */
+  const composeNote = (id, mode) => { if (window.LFActivity) LFActivity.compose({ subject_type: "lead", subject_id: id, mode }); };
+  const closeComposer = () => { if (window.LFActivity) LFActivity.close(); };
+  /** data-lf-* attributes that make LFMail log the e-mail against this lead / contact / company */
+  const mailAttrs = l => `data-lf-mail="${esc(l.email)}" data-lf-lead="${l.id}"${l.contact_id ? ` data-lf-contact="${l.contact_id}"` : ""}${l.company_id ? ` data-lf-company="${l.company_id}"` : ""}`;
+
   /* ---------------- dates, money, deals ---------------- */
 
   const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const dOnly = s => (s || "").slice(0, 10);
-  const hm = dt => String(dt.getHours()).padStart(2, "0") + ":" + String(dt.getMinutes()).padStart(2, "0");
   function parseYmd(s) { const p = dOnly(s).split("-").map(Number); return new Date(p[0], (p[1] || 1) - 1, p[2] || 1); }
-  function shortDay(s) { return parseYmd(s).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }); }
   function friendlyDay(s) {
     if (!s) return "";
     const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -842,25 +764,6 @@
     return { k: today ? "today" : "upcoming", label: today ? "Due today" : "Upcoming", rel: "in " + spanText(d.getTime() - Date.now()), when };
   }
 
-  /** Quick time presets used by the follow-up window and the Snooze menu. */
-  function nextBizDays(n) { const d = new Date(); let k = 0; while (k < n) { d.setDate(d.getDate() + 1); if (d.getDay() % 6) k++; } return d; }
-  function presets() {
-    const now = new Date(), out = [];
-    const mk = (key, label, full, dt, time) => out.push({ key, label, full, date: ymd(dt), time, sub: shortDay(ymd(dt)) + " · " + fmtTime(time) });
-    const in1 = new Date(Math.ceil((now.getTime() + 3600000) / 300000) * 300000);
-    mk("1h", "In 1 hour", "In 1 hour", in1, hm(in1));
-    if (now.getHours() < 17 || (now.getHours() === 17 && now.getMinutes() < 30)) mk("eve", "Today evening", "Today evening (6:00 PM)", now, "18:00");
-    const tom = new Date(now); tom.setDate(tom.getDate() + 1);
-    mk("tom", "Tomorrow", `Tomorrow (${WEEKDAYS[tom.getDay()]})`, tom, "10:00");
-    const b3 = nextBizDays(3);
-    mk("b3", "In 3 business days", `In 3 business days (${WEEKDAYS[b3.getDay()]})`, b3, "10:00");
-    const mon = new Date(now); mon.setDate(mon.getDate() + ((8 - mon.getDay()) % 7 || 7));
-    mk("mon", "Next week", "Next week (Monday)", mon, "10:00");
-    return out;
-  }
-  const customFull = (date, time) => (date ? friendlyDay(date) + (time ? " · " + fmtTime(time) : "") : "Pick a date");
-  const inFuture = (date, time) => { if (!date) return false; const t = new Date(`${dOnly(date)}T${time || "23:59"}`); return !isNaN(t) && t.getTime() > Date.now(); };
-
   const inr = n => "₹" + Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 });
   function inrShort(n) {
     n = Number(n || 0);
@@ -884,26 +787,6 @@
     return dealChip(ds[0]) + (ds.length > 1 ? ` <span class="lh-count" title="${esc(ds.slice(1).map(d => d.name).join(", "))}">+${ds.length - 1}</span>` : "");
   }
 
-  /** Safe mini-formatting for notes: **bold**, *italic*, ~~strike~~, "- " bullets, auto-linked URLs. Input is escaped first. */
-  function fmtText(s) {
-    const inline = t => {
-      let h = esc(t);
-      h = h.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-        .replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?!\*)/g, "$1<em>$2</em>")
-        .replace(/~~(.+?)~~/g, "<s>$1</s>");
-      return h.replace(/\bhttps?:\/\/[^\s<]*?(?=(?:&quot;|&#39;|&lt;|&gt;)|[.,;:!?)]*(?:\s|<|$))/g, u => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
-    };
-    const out = []; let list = [];
-    const flush = () => { if (list.length) { out.push("<ul>" + list.map(x => "<li>" + inline(x) + "</li>").join("") + "</ul>"); list = []; } };
-    String(s == null ? "" : s).split(/\r?\n/).forEach(ln => {
-      const m = ln.match(/^\s*[-•]\s+(.*)$/);
-      if (m) list.push(m[1]);
-      else { flush(); out.push(ln.trim() === "" ? "<br>" : "<div>" + inline(ln) + "</div>"); }
-    });
-    flush();
-    return out.join("");
-  }
-
   /* ---------------- state ---------------- */
 
   const DEFAULT_COLS = ["name", "email", "phone", "status"];
@@ -920,6 +803,7 @@
   let selected = new Set();
   let detail = null;                  // lead open in the drawer
   let drawerPane = "about";
+  let mountedLead = null;             // lead whose activity panel is currently mounted in the drawer
   let orderIds = [];                  // visible order (for prev / next in the drawer)
   const boardLimit = {};
   let pendingDel = [];
@@ -936,7 +820,7 @@
   }
   const COLDEFS = {
     name:      { label: "Name", locked: true, icon: "person", sortv: l => (l.customer_name || "").toLowerCase() },
-    email:     { label: "Email", icon: "envelope", sortv: l => (l.email || "").toLowerCase(), cell: l => l.email ? lnk("mailto:" + l.email, l.email) : DASH },
+    email:     { label: "Email", icon: "envelope", sortv: l => (l.email || "").toLowerCase(), cell: l => l.email ? `<a class="lh-a" href="mailto:${esc(l.email)}" ${mailAttrs(l)}>${esc(l.email)}</a>` : DASH },
     phone:     { label: "Phone number", icon: "telephone", sortv: l => l.phone || "", cell: l => l.phone ? lnk("tel:" + l.phone, l.phone) : DASH },
     status:    { label: "Lead status", icon: "flag", sortv: l => TYPES.indexOf(l.lead_type), cell: l => pill(l.lead_type, true, l.id) },
     whatsapp:  { label: "WhatsApp", icon: "whatsapp", sortv: l => l.whatsapp || "", cell: l => l.whatsapp ? `<a class="lh-a lh-wa" href="${esc(waUrl(l.whatsapp))}"><i class="bi bi-whatsapp me-1"></i>${esc(l.whatsapp)}</a>` : DASH },
@@ -981,6 +865,8 @@
 
   /* ---------------- reminders -> buckets ---------------- */
 
+  const isNote = r => (r.type || "reminder") === "note";
+  const byDue = (a, b) => ((dOnly(a.reminder_date) || "9999-99-99") + (a.reminder_time || "23:59")).localeCompare((dOnly(b.reminder_date) || "9999-99-99") + (b.reminder_time || "23:59"));
   function isMissed(r) {
     if (r.status === "completed" || r.status === "silent") return false;
     if (r.status === "missed") return true;
@@ -988,12 +874,19 @@
     return d ? d.getTime() < Date.now() : false;
   }
   function reminderBuckets(l) {
-    const rel = (l.reminders || []).filter(r => (r.type || "reminder") !== "note");
+    const rel = (l.reminders || []).filter(r => !isNote(r));
     return {
       scheduled: rel.filter(r => r.status === "scheduled" && !isMissed(r)),
       missed: rel.filter(r => r.status !== "completed" && r.status !== "silent" && (r.status === "missed" || isMissed(r))),
       silent: rel.filter(r => r.status === "silent"),
     };
+  }
+  function fuGroups(l) {
+    const fus = (l.reminders || []).filter(r => !isNote(r));
+    const open = fus.filter(r => r.status !== "completed" && r.status !== "silent");
+    const overdue = open.filter(isMissed).sort(byDue);
+    const upcoming = open.filter(r => !isMissed(r)).sort(byDue);
+    return { fus, overdue, upcoming, hero: overdue[0] || upcoming[0] || null };
   }
   const belongsTo = (l, adminId) => l.created_by === adminId || (l.assigned_admins || []).some(a => a.id === adminId);
 
@@ -1065,7 +958,7 @@
       if (it.sep) return "<hr>";
       if (it.hd) return `<div class="hd">${esc(it.hd)}</div>`;
       const lead = it.dot ? `<span class="sdot ${stCls(it.dot)}"></span>` : it.icon ? `<i class="bi bi-${it.icon}"></i>` : "";
-      return `<button type="button" class="it ${it.danger ? "danger" : ""} ${it.active ? "active" : ""}" data-i="${i}">${lead}<span>${esc(it.label)}</span>${it.sub ? `<span class="sub">${esc(it.sub)}</span>` : ""}${it.cnt != null ? `<span class="cnt">${it.cnt}</span>` : ""}${it.checked ? '<i class="bi bi-check2 ck"></i>' : ""}</button>`;
+      return `<button type="button" class="it ${it.danger ? "danger" : ""} ${it.active ? "active" : ""}" data-i="${i}">${lead}<span>${esc(it.label)}</span>${it.cnt != null ? `<span class="cnt">${it.cnt}</span>` : ""}${it.checked ? '<i class="bi bi-check2 ck"></i>' : ""}</button>`;
     }).join("");
     const el = openPop(anchor, html, opts);
     if (!el) return;
@@ -1111,6 +1004,16 @@
     const i = leads.findIndex(x => x.id === l.id);
     if (i >= 0) leads[i] = Object.assign(leads[i], l); else leads.unshift(l);
     return leads[i >= 0 ? i : 0];
+  }
+  /** Re-read one lead (after a note / follow-up changed) so the table chips, tabs and drawer header stay current. */
+  async function refreshLead(id) {
+    try {
+      const res = await apiFetch(url("show", id));
+      if (!res.success) return;
+      const l = putLead(res.lead);
+      if (detail && detail.id === id) { detail = l; renderDrawer(true); }
+      renderAll();
+    } catch (e) { /* ignore */ }
   }
 
   /* ---------------- rendering: tabs / toolbar ---------------- */
@@ -1453,8 +1356,9 @@
     popMenu(anchor, [
       { label: "Quick view", icon: "layout-sidebar-inset-reverse", fn: () => openDetail(id) },
       { label: "Open lead page", icon: "box-arrow-up-right", fn: () => { location.href = profileUrl(id); } },
-      { label: "Add note", icon: "sticky", fn: () => openComposer(id, "note") },
-      { label: "Schedule follow-up", icon: "alarm", fn: () => openComposer(id, "fu") },
+      { label: "Add note", icon: "sticky", fn: () => composeNote(id, "note") },
+      { label: "Schedule follow-up", icon: "alarm", fn: () => composeNote(id, "fu") },
+      l.email && window.LFMail ? { label: "Send email", icon: "envelope", fn: () => LFMail.open({ to: l.email, lead_id: l.id, contact_id: l.contact_id, company_id: l.company_id }) } : null,
       l.phone ? { label: "Call", icon: "telephone", fn: () => { location.href = "tel:" + l.phone; } } : null,
       waUrl(l.whatsapp || l.phone) ? { label: "WhatsApp", icon: "whatsapp", fn: () => { location.href = waUrl(l.whatsapp || l.phone); } } : null,
       { label: l.is_pinned ? "Unpin" : "Pin", icon: "pin-angle", fn: () => togglePin(id) },
@@ -1643,7 +1547,8 @@
     detail = putLead(res.lead);
     if (!opts.refresh) {
       drawerPane = opts.pane || "about";
-      closeWin();
+      mountedLead = null;            // reopening the drawer: reload its activity list
+      closeComposer();
       closePop();
       bootstrap.Offcanvas.getOrCreateInstance($("lhDrawer")).show();
     }
@@ -1678,6 +1583,14 @@
       ${rows || `<div class="lh-co-card"><div class="lh-co-ic"><i class="bi bi-briefcase"></i></div><div><div class="nm">No deals linked yet</div><small>Deals that include this contact${l.company ? " or company" : ""} will show up here.</small></div></div>`}</div>`;
   }
 
+  /** Quick chip under the lead name: next / overdue follow-up, or a "Schedule follow-up" prompt. */
+  function fuChip(l) {
+    const r = fuGroups(l).hero;
+    if (!r) return `<button type="button" class="lh-fuchip none" data-dr="fu"><i class="bi bi-plus-lg"></i>Schedule follow-up</button>`;
+    const i = dueInfo(r);
+    return `<button type="button" class="lh-fuchip ${i.k}" data-dr="fu" title="Schedule another follow-up"><i class="bi bi-alarm"></i>${esc(i.k === "overdue" ? i.label : i.when)}<span class="tx">${esc(r.note)}</span></button>`;
+  }
+
   function renderDrawer(keep) {
     const l = detail;
     if (!l) return;
@@ -1703,16 +1616,19 @@
       <div class="lh-dr-meta">${fuChip(l)}${dealsStrip(l)}</div>
       <div class="lh-dr-quick">
         <button type="button" class="lh-q" data-dr="note"><span class="ic"><i class="bi bi-sticky"></i></span>Note</button>
-        <a class="lh-q ${l.email ? "" : "off"}" href="${l.email ? "mailto:" + esc(l.email) : "#"}"><span class="ic"><i class="bi bi-envelope"></i></span>Email</a>
+        <a class="lh-q ${l.email ? "" : "off"}" ${l.email ? mailAttrs(l) : ""} href="${l.email ? "mailto:" + esc(l.email) : "#"}"><span class="ic"><i class="bi bi-envelope"></i></span>Email</a>
         <a class="lh-q ${l.phone ? "" : "off"}" href="${l.phone ? "tel:" + esc(l.phone) : "#"}"><span class="ic"><i class="bi bi-telephone"></i></span>Call</a>
         <a class="lh-q wa ${wa ? "" : "off"}" href="${wa ? esc(wa) : "#"}"><span class="ic"><i class="bi bi-whatsapp"></i></span>WhatsApp</a>
         <button type="button" class="lh-q" data-dr="fu"><span class="ic"><i class="bi bi-alarm"></i></span>Follow-up</button>
+      <button type="button" class="lh-q" data-task-create data-task-type="lead" data-task-id="${esc(l.id)}"><span class="ic"><i class="bi bi-plus"></i></span>Add to-task</button>
       </div>`;
     setPane(drawerPane, keep);
     renderAbout();
-    renderActivity();
+    if (window.LFActivity && mountedLead !== l.id) {     // mount once per lead; the panel reloads itself after every change
+      mountedLead = l.id;
+      LFActivity.mount($("lhActivity"), { subject_type: "lead", subject_id: l.id });
+    }
     renderFiles();
-    syncWin();
   }
 
   function prop(label, field, html, kind, scope, ro) {
@@ -1908,425 +1824,6 @@
     toast(companyId ? "Company linked" : "Company removed", "dark");
   }
 
-  /* ==================== ACTIVITY: follow-ups + notes ==================== */
-
-  const isNote = r => (r.type || "reminder") === "note";
-  const byDue = (a, b) => ((dOnly(a.reminder_date) || "9999-99-99") + (a.reminder_time || "23:59")).localeCompare((dOnly(b.reminder_date) || "9999-99-99") + (b.reminder_time || "23:59"));
-  function fuGroups(l) {
-    const fus = (l.reminders || []).filter(r => !isNote(r));
-    const open = fus.filter(r => r.status !== "completed" && r.status !== "silent");
-    const overdue = open.filter(isMissed).sort(byDue);
-    const upcoming = open.filter(r => !isMissed(r)).sort(byDue);
-    return { fus, overdue, upcoming, hero: overdue[0] || upcoming[0] || null };
-  }
-  let actFilter = lsGet("lh.actf", "all");
-  if (["all", "fu", "note"].indexOf(actFilter) < 0) actFilter = "all";
-  let actLimit = 15;
-
-  const aptBadge = t => t ? `<span class="lh-apt"><i class="bi bi-${t === "whatsapp" ? "whatsapp" : "camera-video"}"></i>${t === "whatsapp" ? "WhatsApp" : "Meeting"}</span>` : "";
-
-  function fuChip(l) {
-    const g = fuGroups(l), r = g.hero;
-    if (!r) return `<button type="button" class="lh-fuchip none" data-dr="fu"><i class="bi bi-plus-lg"></i>Schedule follow-up</button>`;
-    const i = dueInfo(r);
-    return `<button type="button" class="lh-fuchip ${i.k}" data-dr="fu" title="Schedule another follow-up"><i class="bi bi-alarm"></i>${esc(i.k === "overdue" ? i.label : i.when)}<span class="tx">${esc(r.note)}</span></button>`;
-  }
-
-  function heroHtml(r) {
-    const i = dueInfo(r), late = i.k === "overdue";
-    return `<div class="lh-hero ${i.k}">
-      <div class="lh-hero-top"><span><i class="bi bi-${late ? "exclamation-circle-fill" : "alarm-fill"} me-1"></i>${late ? "Needs attention" : "Next follow-up"}</span><span class="lh-hero-state">${esc(late ? i.label : i.k === "today" ? "Due today · " + i.rel : i.rel ? "Due " + i.rel : i.label)}</span></div>
-      <div class="lh-hero-when">${esc(i.when)}</div>
-      <div class="lh-hero-note">${esc(r.note)}</div>
-      <div class="lh-hero-foot">${aptBadge(r.appointment_type)}<span class="sp"></span>
-        <button type="button" class="lh-hbtn primary" data-r="complete" data-id="${r.id}"><i class="bi bi-check2-circle"></i>Mark done</button>
-        <button type="button" class="lh-hbtn" data-r="snooze" data-id="${r.id}"><i class="bi bi-clock-history"></i>Snooze<i class="bi bi-chevron-down"></i></button>
-        <button type="button" class="lh-hbtn icon" data-r="more" data-id="${r.id}" aria-label="More actions"><i class="bi bi-three-dots"></i></button>
-      </div></div>`;
-  }
-
-  function fuRow(r) {
-    const i = dueInfo(r), done = r.status === "completed", silent = r.status === "silent";
-    const ic = done ? ["done", "check2-circle"] : silent ? ["mute", "bell-slash"] : i.k === "overdue" ? ["late", "exclamation-circle"] : i.k === "today" ? ["today", "alarm"] : ["", "alarm"];
-    const st = i.k === "overdue" ? `<span class="st late">${esc(i.label)}</span>` : (done || silent) ? `<span class="st">${esc(i.label)}</span>` : i.rel ? `<span class="st">${esc(i.rel)}</span>` : "";
-    return `<div class="lh-fu ${i.k}">
-      <div class="lh-act-ic ${ic[0]}"><i class="bi bi-${ic[1]}"></i></div>
-      <div class="bd"><div class="tx">${esc(r.note)}</div><div class="mt"><span class="when">${esc(i.when)}</span>${st}${aptBadge(r.appointment_type)}</div></div>
-      <div class="acts">
-        ${done ? "" : `<button type="button" data-r="complete" data-id="${r.id}" title="Mark done" aria-label="Mark done"><i class="bi bi-check2"></i></button>`}
-        ${done ? "" : `<button type="button" data-r="snooze" data-id="${r.id}" title="Snooze" aria-label="Snooze"><i class="bi bi-clock-history"></i></button>`}
-        <button type="button" data-r="more" data-id="${r.id}" title="More" aria-label="More actions"><i class="bi bi-three-dots"></i></button>
-      </div></div>`;
-  }
-
-  function noteCard(r) {
-    const stamp = r.created_at ? `<span title="${esc(fmtDate(r.created_at))}">${esc(ago(r.created_at))}</span>` : "";
-    const old = r.reminder_date ? `<span><i class="bi bi-calendar3 me-1"></i>${esc(fmtDate(r.reminder_date))}${r.reminder_time ? " · " + esc(fmtTime(r.reminder_time)) : ""}</span>` : "";
-    return `<div class="lh-note"><div class="ic"><i class="bi bi-sticky"></i></div>
-      <div class="bd"><div class="tx">${fmtText(r.note)}</div><div class="mt"><span>Note</span>${stamp}${old}</div></div>
-      <button type="button" class="del" data-r="del" data-id="${r.id}" title="Delete note" aria-label="Delete note"><i class="bi bi-trash"></i></button></div>`;
-  }
-
-  const grp = (title, n, cls) => `<div class="lh-grp ${cls || ""}"><span>${esc(title)}</span><span class="n">${n}</span></div>`;
-
-  function renderActivity() {
-    const l = detail, box = $("lhActivity");
-    if (!l || !box) return;
-    const all = l.reminders || [], notes = all.filter(isNote).sort((a, b) => b.id - a.id), G = fuGroups(l);
-    const closed = G.fus.filter(r => r.status === "completed" || r.status === "silent").sort((a, b) => b.id - a.id);
-    $("lhNActivity").textContent = all.length;
-
-    const bar = `<div class="lh-actbar">
-      <button type="button" class="lh-actbtn" data-dr="note"><i class="bi bi-sticky"></i><span><b>Add note</b><small>Log a call, meeting or detail</small></span></button>
-      <button type="button" class="lh-actbtn" data-dr="fu"><i class="bi bi-alarm"></i><span><b>Schedule follow-up</b><small>Get reminded at the right time</small></span></button></div>`;
-
-    if (!all.length) {
-      box.innerHTML = bar + `<div class="lh-emptybox" style="padding:34px 20px"><div class="ic" style="width:56px;height:56px;font-size:24px"><i class="bi bi-clock-history"></i></div><h6>No activity yet</h6><p class="mb-0" style="font-size:13px">Add a note after your next call, or schedule a follow-up so this lead never goes cold.</p></div>`;
-      return;
-    }
-
-    const seg = `<div class="lh-seg2" id="lhActSeg" role="tablist">
-      <button type="button" data-af="all" class="${actFilter === "all" ? "on" : ""}">All <b>${all.length}</b></button>
-      <button type="button" data-af="fu" class="${actFilter === "fu" ? "on" : ""}">Follow-ups <b>${G.fus.length}</b></button>
-      <button type="button" data-af="note" class="${actFilter === "note" ? "on" : ""}">Notes <b>${notes.length}</b></button></div>`;
-
-    let html = bar;
-    if (actFilter !== "note" && G.hero) html += heroHtml(G.hero);
-    html += seg;
-
-    const rest = { overdue: G.overdue.filter(r => r !== G.hero), upcoming: G.upcoming.filter(r => r !== G.hero) };
-    if (actFilter !== "note") {
-      if (rest.overdue.length) html += grp("Overdue", rest.overdue.length, "late") + `<div class="lh-feed">${rest.overdue.map(fuRow).join("")}</div>`;
-      if (rest.upcoming.length) html += grp("Upcoming", rest.upcoming.length) + `<div class="lh-feed">${rest.upcoming.map(fuRow).join("")}</div>`;
-    }
-    const history = (actFilter === "all" ? closed.concat(notes) : actFilter === "fu" ? closed : notes).sort((a, b) => b.id - a.id);
-    if (history.length) {
-      const title = actFilter === "all" ? "History" : actFilter === "fu" ? "Completed & silenced" : "Notes";
-      html += grp(title, history.length) + `<div class="lh-feed">${history.slice(0, actLimit).map(r => isNote(r) ? noteCard(r) : fuRow(r)).join("")}${history.length > actLimit ? `<button type="button" class="lh-more2" data-act2="more">Show ${Math.min(15, history.length - actLimit)} more</button>` : ""}</div>`;
-    }
-    if (actFilter === "fu" && !G.fus.length) html += `<div class="lh-emptybox" style="padding:30px 20px"><p class="mb-2" style="font-size:13px">No follow-ups yet.</p><button type="button" class="btn btn-primary btn-sm" data-dr="fu">Schedule one</button></div>`;
-    if (actFilter === "note" && !notes.length) html += `<div class="lh-emptybox" style="padding:30px 20px"><p class="mb-2" style="font-size:13px">No notes yet.</p><button type="button" class="btn btn-primary btn-sm" data-dr="note">Add a note</button></div>`;
-    box.innerHTML = html;
-  }
-
-  async function reminderAction(act, id) {
-    try {
-      if (act === "del") {
-        const res = await apiFetch(url("reminderDestroy", id), { method: "DELETE" });
-        if (res && res.success === false) { toast(firstErr(res, "Couldn't delete."), "danger"); return; }
-        toast("Deleted", "dark");
-      } else {
-        const res = await reqJson(url("reminderStatus", id), "POST", { status: act === "complete" ? "completed" : "silent" });
-        if (!res.success) { toast(firstErr(res, "Couldn't update the follow-up."), "danger"); return; }
-        toast(act === "complete" ? "Marked as done" : "Follow-up silenced", "dark");
-      }
-    } catch (e) { return; }
-    await openDetail(detail.id, { refresh: true });
-    if (window.GlobalReminders) window.GlobalReminders.refresh();
-  }
-  async function rescheduleTo(id, date, time, label) {
-    if (!inFuture(date, time)) { toast("Pick a time in the future.", "danger"); return; }
-    let res;
-    try { res = await reqJson(url("reminderUpdate", id), "PATCH", { reminder_date: date, reminder_time: time || null }); } catch (e) { return; }
-    if (!res.success) { toast(firstErr(res, "Couldn't reschedule."), "danger"); return; }
-    toast("Follow-up set for " + (label || customFull(date, time)), "dark");
-    await openDetail(detail.id, { refresh: true });
-    if (window.GlobalReminders) window.GlobalReminders.refresh();
-  }
-  function snoozeMenu(anchor, r) {
-    const items = [{ hd: "Snooze until" }].concat(presets().map(p => ({ label: p.label, sub: p.sub, icon: "clock", fn: () => rescheduleTo(r.id, p.date, p.time, p.full) })));
-    items.push({ sep: true }, { label: "Pick date & time…", icon: "calendar3", fn: () => reschedulePop(anchor, r) });
-    popMenu(anchor, items, { width: 340, align: "right" });
-  }
-  function reschedulePop(anchor, r) {
-    const d0 = r.reminder_date && inFuture(r.reminder_date, r.reminder_time) ? dOnly(r.reminder_date) : presets().find(p => p.key === "tom").date;
-    const t0 = (r.reminder_time || "10:00").slice(0, 5);
-    const el = openPop(anchor, `<div class="hd">Reschedule follow-up</div>
-      <div class="dates"><input type="date" class="form-control form-control-sm" id="lhRsD" value="${esc(d0)}" aria-label="Date"><input type="time" class="form-control form-control-sm" id="lhRsT" value="${esc(t0)}" aria-label="Time"></div>
-      <div class="dates" style="padding-top:0"><button type="button" class="btn btn-primary btn-sm w-100" id="lhRsSave">Save</button></div>`, { width: 290, align: "right" });
-    if (!el) return;
-    $("lhRsSave").addEventListener("click", () => {
-      const d = $("lhRsD").value, t = $("lhRsT").value;
-      if (!d) { toast("Pick a date.", "danger"); return; }
-      closePop();
-      rescheduleTo(r.id, d, t, customFull(d, t));
-    });
-  }
-  function moreMenu(anchor, r) {
-    const items = [];
-    if (r.status !== "completed") items.push({ label: "Reschedule…", icon: "calendar3", fn: () => reschedulePop(anchor, r) });
-    if (r.status === "silent" && r.reminder_date) items.push({ label: "Reactivate", icon: "bell", fn: () => rescheduleTo(r.id, dOnly(r.reminder_date), (r.reminder_time || "").slice(0, 5), null) });
-    else if (r.status === "scheduled" || r.status === "missed") items.push({ label: "Silence alarm", icon: "bell-slash", fn: () => reminderAction("silence", r.id) });
-    items.push({ sep: true }, { label: "Delete", icon: "trash", danger: true, fn: () => { if (confirm("Delete this follow-up?")) reminderAction("del", r.id); } });
-    popMenu(anchor, items, { width: 220, align: "right" });
-  }
-  function reminderClick(btn) {
-    const act = btn.dataset.r, id = parseInt(btn.dataset.id, 10);
-    const r = (detail.reminders || []).find(x => x.id === id);
-    if (!r) return;
-    if (act === "snooze") snoozeMenu(btn, r);
-    else if (act === "more") moreMenu(btn, r);
-    else if (act === "del") { if (confirm(isNote(r) ? "Delete this note?" : "Delete this follow-up?")) reminderAction("del", id); }
-    else reminderAction(act, id);
-  }
-  function bindActivity() {
-    $("lhPaneActivity").addEventListener("click", e => {
-      const af = e.target.closest("[data-af]");
-      if (af) { actFilter = af.dataset.af; lsSet("lh.actf", actFilter); actLimit = 15; const s = $("lhDrBody").scrollTop; renderActivity(); $("lhDrBody").scrollTop = s; return; }
-      if (e.target.closest("[data-act2='more']")) { actLimit += 15; const s = $("lhDrBody").scrollTop; renderActivity(); $("lhDrBody").scrollTop = s; }
-    });
-  }
-
-  /* ==================== FLOATING COMPOSER (draggable Note / Follow-up window) ==================== */
-
-  const W = { open: false, mode: "note", leadId: null, min: false, big: false, h: "", drafts: {}, pos: lsGet("lh.win.pos", null) };
-  function draftOf(id) {
-    const d = W.drafts[id] || (W.drafts[id] = { note: "", fu: "", withFu: false, noteWhen: null, fuWhen: null, apt: "" });
-    const mk = key => Object.assign({}, presets().find(p => p.key === key) || presets()[0]);
-    if (!d.noteWhen) d.noteWhen = mk("b3");
-    if (!d.fuWhen) d.fuWhen = mk("tom");
-    return d;
-  }
-  const whenProp = () => W.mode === "note" ? "noteWhen" : "fuWhen";
-
-  function clampWin(x, y) {
-    const el = $("lhWin"), w = el.offsetWidth, h = el.offsetHeight;
-    x = Math.max(0, Math.min(x, window.innerWidth - w));
-    y = Math.max(0, Math.min(y, window.innerHeight - h));
-    el.style.left = x + "px"; el.style.top = y + "px";
-    return { x, y };
-  }
-  function reclampWin() {
-    if (!W.open || window.innerWidth < 768) return;
-    const r = $("lhWin").getBoundingClientRect();
-    clampWin(r.left, r.top);
-  }
-  function placeWin() {
-    const el = $("lhWin");
-    if (window.innerWidth < 768) { el.style.left = el.style.top = ""; return; }
-    if (W.pos) { clampWin(W.pos.x, W.pos.y); return; }
-    const w = el.offsetWidth, h = el.offsetHeight;
-    let x = window.innerWidth - Math.min(580, window.innerWidth) - w - 16;   // beside the drawer, so the record stays readable
-    if (x < 8) x = window.innerWidth - w - 16;
-    clampWin(x, window.innerHeight - h - 20);
-  }
-
-  function showWin(mode) {
-    if (!detail) return;
-    if (W.open && W.leadId !== detail.id) { /* drafts are stored per lead on every keystroke */ }
-    W.leadId = detail.id;
-    if (mode) W.mode = mode;
-    W.open = true;
-    $("lhWin").hidden = false;
-    if (W.min) toggleMin(false);
-    renderWin();
-    placeWin();
-    setTimeout(() => { const t = $("lhWinText"); if (t && W.open) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, 40);
-  }
-  function closeWin() { W.open = false; const el = $("lhWin"); if (el) el.hidden = true; }
-  function toggleMin(force) {
-    const el = $("lhWin");
-    W.min = force === undefined ? !W.min : force;
-    if (W.min) { W.h = el.style.height; el.style.height = ""; } else if (W.h) { el.style.height = W.h; }
-    el.classList.toggle("min", W.min);
-    el.querySelector('[data-win="min"] i').className = "bi bi-chevron-" + (W.min ? "up" : "down");
-    reclampWin();
-  }
-  function toggleBig() {
-    const el = $("lhWin");
-    W.big = !W.big;
-    el.classList.toggle("big", W.big);
-    el.style.width = el.style.height = "";
-    el.querySelector('[data-win="big"] i').className = "bi bi-arrows-angle-" + (W.big ? "contract" : "expand");
-    reclampWin();
-  }
-  function winMsg(t) { $("lhWinMsg").textContent = t || ""; }
-
-  function renderWinMeta() {
-    const l = detail;
-    if (!l) return;
-    $("lhWinFor").innerHTML = `${avatarHtml(l.customer_name, "sm")}<span class="nm">${esc(l.customer_name)}</span>${l.company_name ? `<span class="co">· ${esc(l.company_name)}</span>` : ""}`;
-    const items = [`<span class="lh-rel"><i class="bi bi-person"></i>${esc(l.customer_name)}<small>Lead</small></span>`];
-    if (l.contact) items.push(`<a class="lh-rel" target="_blank" rel="noopener" href="${esc(url("contactOpen", l.contact.id))}"><i class="bi bi-person-lines-fill"></i>${esc(l.contact.name)}<small>Contact</small></a>`);
-    if (l.company) items.push(`<a class="lh-rel" target="_blank" rel="noopener" href="${esc(url("companyOpen", l.company.id))}"><i class="bi bi-building"></i>${esc(l.company.name)}<small>Company</small></a>`);
-    dealsOf(l).forEach(d => items.push(`<a class="lh-rel" target="_blank" rel="noopener" href="${esc(dealUrl(d.id))}"><i class="bi bi-briefcase"></i>${esc(d.name)}<small>Deal</small></a>`));
-    $("lhWinRelBtn").innerHTML = `<span>Related records <b>${items.length}</b></span><i class="bi bi-chevron-down"></i>`;
-    $("lhWinRelList").innerHTML = items.join("");
-  }
-  function renderWhen() {
-    const d = draftOf(W.leadId), w = d[whenProp()];
-    $("lhWinFuCheck").checked = d.withFu;
-    $("lhWinWhenBtn").disabled = !d.withFu;
-    $("lhWinWhenBtn").innerHTML = `${esc(w.full)}<i class="bi bi-chevron-down"></i>`;
-    $("lhWinNoteDt").classList.toggle("d-none", !(d.withFu && w.key === "custom"));
-    $("lhWinChips").innerHTML = presets().map(p => `<button type="button" class="lh-chipbtn ${w.key === p.key ? "on" : ""}" data-p="${p.key}"><b>${esc(p.label)}</b><small>${esc(p.sub)}</small></button>`).join("")
-      + `<button type="button" class="lh-chipbtn ${w.key === "custom" ? "on" : ""}" data-p="custom"><b>Custom</b><small>Pick date &amp; time</small></button>`;
-    document.querySelectorAll("#lhWin [data-wd]").forEach(i => { if (i.value !== w.date) i.value = w.date || ""; });
-    document.querySelectorAll("#lhWin [data-wt]").forEach(i => { if (i.value !== w.time) i.value = w.time || ""; });
-    $("lhWinSum").textContent = customFull(w.date, w.time) + (inFuture(w.date, w.time) ? "" : " · already passed");
-  }
-  function renderWin() {
-    if (!detail) return;
-    const d = draftOf(W.leadId), note = W.mode === "note", el = $("lhWin");
-    el.classList.toggle("is-note", note); el.classList.toggle("is-fu", !note);
-    el.setAttribute("aria-label", note ? "Add note" : "Schedule follow-up");
-    document.querySelectorAll("#lhWinModes [data-mode]").forEach(b => { const on = b.dataset.mode === W.mode; b.classList.toggle("on", on); b.setAttribute("aria-selected", on ? "true" : "false"); });
-    const ta = $("lhWinText"), v = note ? d.note : d.fu;
-    if (ta.value !== v) ta.value = v;
-    ta.placeholder = note ? "Start typing to leave a note…" : `What needs to happen? Optional — defaults to “Follow up with ${detail.customer_name}”`;
-    document.querySelectorAll("#lhWinApt input").forEach(r => { r.checked = r.value === (d.apt || ""); });
-    $("lhWinSubmit").textContent = note ? (d.withFu ? "Create note & follow-up" : "Create note") : "Schedule follow-up";
-    renderWinMeta(); renderWhen(); updateCount(); winMsg("");
-    reclampWin();
-  }
-  function updateCount() {
-    const n = $("lhWinText").value.length;
-    ["lhWinCount", "lhWinCountFu"].forEach(id => { const c = $(id); c.textContent = n + " / 1000"; c.classList.toggle("warn", n > 950); });
-  }
-  function syncWin() {
-    if (!W.open || !detail) return;
-    if (W.leadId !== detail.id) { W.leadId = detail.id; renderWin(); } else renderWinMeta();
-  }
-
-  function applyFmt(kind) {
-    const ta = $("lhWinText");
-    ta.focus();
-    const s = ta.selectionStart, e = ta.selectionEnd, v = ta.value, sel = v.slice(s, e);
-    if (kind === "list") {
-      const a = v.lastIndexOf("\n", s - 1) + 1, bi = v.indexOf("\n", e), b = bi === -1 ? v.length : bi;
-      const block = v.slice(a, b).split("\n").map(x => /^\s*[-•]\s/.test(x) ? x : "- " + x).join("\n");
-      ta.value = v.slice(0, a) + block + v.slice(b);
-      ta.setSelectionRange(a, a + block.length);
-    } else if (kind === "link") {
-      const ins = sel && /^https?:\/\//.test(sel) ? sel : "https://";
-      ta.value = v.slice(0, s) + ins + v.slice(e);
-      ta.setSelectionRange(s + ins.length, s + ins.length);
-    } else {
-      const m = { b: "**", i: "*", s: "~~" }[kind], txt = sel || "text";
-      ta.value = v.slice(0, s) + m + txt + m + v.slice(e);
-      ta.setSelectionRange(s + m.length, s + m.length + txt.length);
-    }
-    ta.dispatchEvent(new Event("input", { bubbles: true }));
-  }
-
-  async function submitWin() {
-    const id = W.leadId, d = draftOf(id), note = W.mode === "note";
-    const text = $("lhWinText").value.trim(), btn = $("lhWinSubmit");
-    const w = d[whenProp()], name = detail ? detail.customer_name : "this lead";
-    winMsg("");
-    if (note && !text) { winMsg("Write something first."); $("lhWinText").focus(); return; }
-    if ((!note || d.withFu) && !inFuture(w.date, w.time)) { winMsg("Pick a follow-up time in the future."); return; }
-    btn.disabled = true;
-    let remindersTouched = false;
-    try {
-      if (note) {
-        const res = await reqJson(CFG.routes.reminderStore, "POST", { lead_id: id, type: "note", note: text });
-        if (!res.success) { winMsg(firstErr(res, "Couldn't save the note.")); return; }
-        d.note = "";
-        if (d.withFu) {
-          const snippet = text.replace(/[*~]/g, "").replace(/\s+/g, " ").slice(0, 120);
-          const r2 = await reqJson(CFG.routes.reminderStore, "POST", { lead_id: id, type: "reminder", note: "Follow up: " + snippet, reminder_date: w.date, reminder_time: w.time || null, appointment_type: null });
-          if (r2.success) { remindersTouched = true; d.withFu = false; toast("Note added · follow-up set for " + w.full, "dark"); }
-          else toast("Note saved, but the follow-up failed: " + firstErr(r2, "unknown error"), "danger");
-        } else toast("Note added");
-      } else {
-        const res = await reqJson(CFG.routes.reminderStore, "POST", { lead_id: id, type: "reminder", note: text || "Follow up with " + name, reminder_date: w.date, reminder_time: w.time || null, appointment_type: d.apt || null });
-        if (!res.success) { winMsg(firstErr(res, "Couldn't schedule the follow-up.")); return; }
-        remindersTouched = true; d.fu = ""; d.apt = "";
-        toast("Follow-up scheduled · " + w.full);
-      }
-    } catch (e) { return; } finally { btn.disabled = false; }
-    closeWin();
-    if (detail && detail.id === id) { actFilter = "all"; lsSet("lh.actf", "all"); setPane("activity"); }
-    await openDetail(id, { refresh: true });
-    if (remindersTouched && window.GlobalReminders) window.GlobalReminders.refresh();
-  }
-
-  async function openComposer(id, mode) {
-    if (!detail || detail.id !== id || !$("lhDrawer").classList.contains("show")) await openDetail(id, { pane: "activity" });
-    if (detail && detail.id === id) showWin(mode);
-  }
-
-  function bindWindow() {
-    const el = $("lhWin"), handle = $("lhWinHandle");
-
-    // drag by the header (mouse, touch and pen)
-    let drag = null;
-    handle.addEventListener("pointerdown", e => {
-      if (e.button !== 0 || e.target.closest("button") || window.innerWidth < 768) return;
-      const r = el.getBoundingClientRect();
-      drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
-      handle.setPointerCapture(e.pointerId);
-      el.classList.add("dragging");
-    });
-    handle.addEventListener("pointermove", e => { if (drag) clampWin(e.clientX - drag.dx, e.clientY - drag.dy); });
-    const end = () => {
-      if (!drag) return;
-      drag = null; el.classList.remove("dragging");
-      const r = el.getBoundingClientRect();
-      W.pos = { x: Math.round(r.left), y: Math.round(r.top) };
-      lsSet("lh.win.pos", W.pos);
-    };
-    handle.addEventListener("pointerup", end);
-    handle.addEventListener("pointercancel", end);
-    handle.addEventListener("dblclick", e => { if (e.target.closest("button")) return; W.pos = null; lsSet("lh.win.pos", null); placeWin(); });
-    handle.addEventListener("keydown", e => {
-      if (!e.altKey || e.key.indexOf("Arrow") !== 0 || window.innerWidth < 768) return;
-      e.preventDefault();
-      const r = el.getBoundingClientRect(), s = e.shiftKey ? 60 : 20;
-      const p = clampWin(r.left + (e.key === "ArrowRight" ? s : e.key === "ArrowLeft" ? -s : 0), r.top + (e.key === "ArrowDown" ? s : e.key === "ArrowUp" ? -s : 0));
-      W.pos = p; lsSet("lh.win.pos", p);
-    });
-    window.addEventListener("resize", reclampWin);
-
-    el.addEventListener("click", e => {
-      const b = e.target.closest("button");
-      if (!b) return;
-      if (b.dataset.win === "close") closeWin();
-      else if (b.dataset.win === "min") toggleMin();
-      else if (b.dataset.win === "big") toggleBig();
-      else if (b.dataset.mode) { W.mode = b.dataset.mode; renderWin(); $("lhWinText").focus(); }
-      else if (b.dataset.fmt) applyFmt(b.dataset.fmt);
-      else if (b.dataset.p) {
-        const d = draftOf(W.leadId), prop = whenProp();
-        if (b.dataset.p === "custom") { const c = d[prop]; d[prop] = { key: "custom", date: c.date, time: c.time || "10:00", full: customFull(c.date, c.time || "10:00") }; }
-        else d[prop] = Object.assign({}, presets().find(p => p.key === b.dataset.p));
-        renderWhen();
-      }
-      else if (b.id === "lhWinRelBtn") { const open = b.getAttribute("aria-expanded") !== "true"; b.setAttribute("aria-expanded", open ? "true" : "false"); $("lhWinRelList").classList.toggle("d-none", !open); }
-      else if (b.id === "lhWinWhenBtn") {
-        const d = draftOf(W.leadId);
-        popMenu(b, presets().map(p => ({ label: p.full, sub: p.sub, checked: d.noteWhen.key === p.key, fn: () => { d.noteWhen = Object.assign({}, p); renderWhen(); } }))
-          .concat([{ sep: true }, { label: "Pick date & time…", icon: "calendar3", fn: () => { const c = d.noteWhen; d.noteWhen = { key: "custom", date: c.date, time: c.time || "10:00", full: customFull(c.date, c.time || "10:00") }; renderWhen(); } }]), { width: 330 });
-      }
-      else if (b.id === "lhWinSubmit") submitWin();
-    });
-
-    $("lhWinText").addEventListener("input", e => {
-      const d = draftOf(W.leadId);
-      if (W.mode === "note") d.note = e.target.value; else d.fu = e.target.value;
-      updateCount(); winMsg("");
-    });
-    $("lhWinText").addEventListener("keydown", e => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b" && W.mode === "note") { e.preventDefault(); applyFmt("b"); }
-      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "i" && W.mode === "note") { e.preventDefault(); applyFmt("i"); }
-    });
-    el.addEventListener("keydown", e => {
-      if (e.key === "Escape") { e.stopPropagation(); closeWin(); }
-      else if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); submitWin(); }
-    });
-    $("lhWinFuCheck").addEventListener("change", e => { draftOf(W.leadId).withFu = e.target.checked; renderWin(); });
-    el.addEventListener("change", e => {
-      const d = draftOf(W.leadId), prop = whenProp();
-      if (e.target.name === "lhWinApt") { d.apt = e.target.value; return; }
-      if (e.target.matches("[data-wd],[data-wt]")) {
-        const c = d[prop], box = e.target.closest(".lh-win-dt, .lh-win-sec"), dI = box.querySelector("[data-wd]"), tI = box.querySelector("[data-wt]");
-        d[prop] = { key: "custom", date: dI.value, time: tI.value, full: customFull(dI.value, tI.value) };
-        renderWhen();
-      }
-    });
-  }
-
   /* ---- files ---- */
 
   function renderFiles() {
@@ -2434,8 +1931,6 @@
       if (tab) { setPane(tab.dataset.pane); return; }
       const st = e.target.closest('[data-act="status"]');
       if (st) { statusMenu(st, detail.lead_type, t => setStatus(detail.id, t)); return; }
-      const r = e.target.closest("[data-r]");
-      if (r) { reminderClick(r); return; }
       const b = e.target.closest("[data-dr]");
       if (b && detail) {
         const a = b.dataset.dr, idx = orderIds.indexOf(detail.id);
@@ -2444,7 +1939,7 @@
         else if (a === "pin") togglePin(detail.id);
         else if (a === "delete") askDelete([detail.id]);
         else if (a === "share") afterDrawerClosed(() => { buildShareCard(detail); bootstrap.Modal.getOrCreateInstance($("shareCardModal")).show(); });
-        else if (a === "note" || a === "fu") showWin(a);
+        else if (a === "note" || a === "fu") composeNote(detail.id, a);
         else if (a === "deals") { setPane("about"); const ds = $("lhDealsSect"); if (ds) ds.scrollIntoView({ block: "start", behavior: "smooth" }); }
         else if (a === "coChange") companyPicker(b, c => setLeadCompany(c.id));
         else if (a === "coRemove") setLeadCompany(null);
@@ -2456,7 +1951,22 @@
     dr.addEventListener("keydown", e => {
       if (e.key === "Enter" && e.target.matches(".lh-prop-v[data-edit]")) { e.preventDefault(); startEdit(e.target); }
     });
-    dr.addEventListener("hidden.bs.offcanvas", e => { if (e.target === dr) { closePop(); closeWin(); } });
+    dr.addEventListener("hidden.bs.offcanvas", e => { if (e.target === dr) { closePop(); closeComposer(); } });
+
+    // notes / follow-ups component events
+    window.addEventListener("lfactivity:loaded", e => {
+      const d = e.detail || {};
+      if (detail && d.subject_type === "lead" && +d.subject_id === detail.id) $("lhNActivity").textContent = d.count;
+    });
+    window.addEventListener("lfactivity:changed", e => {
+      const d = e.detail || {};
+      if (d.subject_type !== "lead") return;
+      const id = parseInt(d.subject_id, 10);
+      refreshLead(id).then(() => {
+        // saved from the header buttons while another tab was open: show the result
+        if (detail && detail.id === id && $("lhDrawer").classList.contains("show") && drawerPane !== "activity") setPane("activity");
+      });
+    });
   }
 
   /* ==================== CREATE LEAD: Contact -> Company -> Lead ==================== */
@@ -2821,8 +2331,6 @@
     bindBoard();
     bindColsModal();
     bindDrawer();
-    bindActivity();
-    bindWindow();
     bindFiles();
     bindShare();
     bindCreate();
@@ -2835,7 +2343,8 @@
 <style>
 
   /* ==========================================================================
-     Lead name links, deals, follow-up UI, floating composer window
+     Lead name links, deals, follow-up chip.
+     (Notes / follow-up list + composer styles now live in assets/css/lf-activity.css)
      ========================================================================== */
   a.lh-name-text { text-decoration: none; align-self: flex-start; max-width: 100%; }
   a.lh-name-text:hover { text-decoration: underline; color: var(--primary); }
@@ -2892,155 +2401,21 @@
   .lh-rem-chip.today { color: #9A5B00; }
   .lh-rem-chip small { font-weight: 600; opacity: .8; }
 
-  /* ---- activity pane ---- */
-  .lh-actbar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
-  .lh-actbtn { display: flex; align-items: center; gap: 11px; text-align: left; border: 1px solid var(--border); background: #fff; border-radius: 13px; padding: 11px 13px; transition: all .12s; }
-  .lh-actbtn:hover { border-color: var(--primary); box-shadow: 0 4px 14px rgba(var(--primary-rgb), .14); transform: translateY(-1px); }
-  .lh-actbtn > i { width: 36px; height: 36px; border-radius: 10px; background: var(--gold-bg); color: var(--gold); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
-  .lh-actbtn[data-dr="fu"] > i { background: var(--primary-50); color: var(--primary); }
-  .lh-actbtn b { display: block; font-size: 13.5px; }
-  .lh-actbtn small { display: block; font-size: 11.5px; color: var(--text-muted); line-height: 1.3; }
-
-  .lh-hero { border-radius: 16px; padding: 15px 16px 13px; margin-bottom: 14px; background: linear-gradient(135deg, var(--primary-50), #fff); border: 1px solid var(--primary-100); box-shadow: var(--shadow-sm); border-left: 5px solid var(--primary); }
-  .lh-hero.overdue { background: linear-gradient(135deg, var(--danger-bg), #fff); border-color: #F6CACA; border-left-color: var(--danger); }
-  .lh-hero.today { background: linear-gradient(135deg, var(--warning-bg), #fff); border-color: #F4DDB0; border-left-color: var(--warning); }
-  .lh-hero-top { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--primary); }
-  .lh-hero.overdue .lh-hero-top { color: var(--danger); }
-  .lh-hero.today .lh-hero-top { color: #9A5B00; }
-  .lh-hero-state { margin-left: auto; font-size: 12px; letter-spacing: 0; text-transform: none; font-weight: 700; }
-  .lh-hero-when { font-size: 20px; font-weight: 800; letter-spacing: -.01em; margin: 8px 0 4px; }
-  .lh-hero-note { font-size: 14px; color: var(--text); word-break: break-word; white-space: pre-wrap; }
-  .lh-hero-foot { display: flex; align-items: center; gap: 8px; margin-top: 13px; flex-wrap: wrap; }
-  .lh-hero-foot .sp { flex: 1; }
-  .lh-hbtn { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--border); background: #fff; border-radius: 10px; padding: 7px 12px; font-size: 13px; font-weight: 700; color: var(--text); transition: all .12s; }
-  .lh-hbtn:hover { border-color: var(--primary); color: var(--primary); }
-  .lh-hbtn.primary { background: var(--primary); border-color: var(--primary); color: #fff; box-shadow: 0 4px 12px rgba(var(--primary-rgb), .25); }
-  .lh-hbtn.primary:hover { filter: brightness(1.08); color: #fff; }
-  .lh-hbtn.icon { padding: 7px 10px; }
-  .lh-hbtn .bi-chevron-down { font-size: 10px; opacity: .7; }
-  .lh-apt { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--text-muted); background: #fff; border: 1px solid var(--border); border-radius: 999px; padding: 3px 9px; }
-
+  /* ---- segmented control (used by the create-lead "Interested in" switch) ---- */
   .lh-seg2 { display: flex; gap: 4px; background: #EBEDF6; border-radius: 11px; padding: 3px; margin-bottom: 12px; }
   .lh-seg2 button { flex: 1; border: 0; background: transparent; border-radius: 8px; padding: 6px 8px; font-size: 12.5px; font-weight: 700; color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
   .lh-seg2 button b { font-size: 11px; background: #fff; border-radius: 999px; padding: 0 7px; }
   .lh-seg2 button.on { background: #fff; color: var(--primary); box-shadow: var(--shadow-sm); }
   .lh-seg2 button.on b { background: var(--primary-50); }
 
-  .lh-grp { display: flex; align-items: center; gap: 8px; margin: 16px 2px 8px; font-size: 11.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
-  .lh-grp .n { background: #EBEDF6; border-radius: 999px; padding: 0 8px; font-size: 11px; letter-spacing: 0; }
-  .lh-grp.late { color: var(--danger); }
-  .lh-grp.late .n { background: var(--danger-bg); }
-  .lh-feed { background: #fff; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
-
-  .lh-fu, .lh-note { display: flex; gap: 12px; padding: 12px 14px; border-top: 1px solid #F0F1F6; position: relative; }
-  .lh-fu:first-child, .lh-note:first-child { border-top: 0; }
-  .lh-fu.overdue { background: #FFFAFA; box-shadow: inset 3px 0 0 var(--danger); }
-  .lh-fu.today { box-shadow: inset 3px 0 0 var(--warning); }
-  .lh-fu .bd, .lh-note .bd { min-width: 0; flex: 1; }
-  .lh-fu .tx { font-size: 13.5px; font-weight: 600; word-break: break-word; white-space: pre-wrap; }
-  .lh-fu.done .tx, .lh-fu.silent .tx { opacity: .6; }
-  .lh-fu.done .tx { text-decoration: line-through; }
-  .lh-fu .mt, .lh-note .mt { font-size: 12px; color: var(--text-muted); margin-top: 4px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-  .lh-fu .mt .when { font-weight: 700; color: var(--text); }
-  .lh-fu .mt .st.late { color: var(--danger); font-weight: 700; }
-  .lh-fu .acts { display: flex; gap: 1px; align-items: flex-start; margin-left: auto; }
-  .lh-fu .acts button, .lh-note .del { width: 28px; height: 28px; border-radius: 8px; border: 0; background: transparent; color: var(--text-muted); font-size: 14px; }
-  .lh-fu .acts button:hover { background: var(--primary-50); color: var(--primary); }
-  .lh-fu .acts button[data-r="complete"]:hover { background: var(--success-bg); color: var(--success); }
-  .lh-act-ic { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; background: var(--info-bg); color: var(--info); }
-  .lh-act-ic.today { background: var(--warning-bg); color: #9A5B00; }
-  .lh-act-ic.done { background: var(--success-bg); color: var(--success); }
-  .lh-act-ic.late { background: var(--danger-bg); color: var(--danger); }
-  .lh-act-ic.mute { background: #EEF1F6; color: var(--text-muted); }
-
-  .lh-note { background: #FFFDF5; }
-  .lh-note .ic { width: 32px; height: 32px; border-radius: 10px; background: var(--gold-bg); color: var(--gold); display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; }
-  .lh-note .tx { font-size: 13.5px; word-break: break-word; line-height: 1.5; }
-  .lh-note .tx ul { margin: 4px 0; padding-left: 20px; }
-  .lh-note .tx a { color: var(--primary); }
-  .lh-note .del { opacity: 0; }
-  .lh-note:hover .del { opacity: 1; }
-  .lh-note .del:hover { background: var(--danger-bg); color: var(--danger); }
-  .lh-more2 { display: block; width: 100%; border: 0; border-top: 1px solid #F0F1F6; background: #FBFBFE; padding: 9px; font-size: 12.5px; font-weight: 700; color: var(--primary); }
-  .lh-more2:hover { background: var(--primary-50); }
-
-  /* ---- floating composer window (draggable) ---- */
-  .lh-win { position: fixed; z-index: 30; width: 440px; min-width: 340px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); background: #fff; border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 18px 50px rgba(20, 24, 48, .28), 0 2px 8px rgba(20, 24, 48, .12); display: flex; flex-direction: column; overflow: hidden; resize: both; }
-  .lh-win[hidden] { display: none; }
-  .lh-win.big { width: 720px; }
-  .lh-win.dragging { box-shadow: 0 28px 70px rgba(20, 24, 48, .36); user-select: none; }
-  .lh-win.min { resize: none; height: auto !important; min-height: 0; }
-  .lh-win.min .lh-win-body { display: none; }
-  .lh-win.min .lh-win-modes button:not(.on) { display: none; }
-  .lh-win-h { display: flex; align-items: center; gap: 6px; padding: 7px 8px; border-bottom: 1px solid var(--border); background: linear-gradient(180deg, #fff, #F8F9FD); cursor: grab; touch-action: none; user-select: none; flex: none; }
-  .lh-win.dragging .lh-win-h { cursor: grabbing; }
-  .lh-win-h .sp { flex: 1; display: flex; align-items: center; justify-content: center; color: #C0C4D6; align-self: stretch; }
-  .lh-win-ic { width: 30px; height: 30px; border: 0; background: transparent; border-radius: 8px; color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
-  .lh-win-ic:hover { background: var(--primary-50); color: var(--primary); }
-  .lh-win-modes { display: inline-flex; background: #EBEDF6; border-radius: 9px; padding: 2px; gap: 2px; }
-  .lh-win-modes button { border: 0; background: transparent; font-size: 12.5px; font-weight: 700; padding: 5px 11px; border-radius: 7px; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px; }
-  .lh-win-modes button.on { background: #fff; color: var(--primary); box-shadow: var(--shadow-sm); }
-  .lh-win-body { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; }
-  .lh-win-for { display: flex; align-items: center; gap: 10px; padding: 9px 16px; border-bottom: 1px solid var(--border); font-size: 13px; }
-  .lh-win-for .lbl { color: var(--text-muted); font-weight: 600; }
-  .lh-for-chip { display: inline-flex; align-items: center; gap: 8px; background: #EEF0F7; border-radius: 999px; padding: 3px 11px 3px 4px; font-weight: 600; min-width: 0; max-width: 100%; }
-  .lh-for-chip .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .lh-for-chip .co { color: var(--text-muted); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .lh-win-ed { padding: 4px 16px 0; flex: 1; display: flex; flex-direction: column; min-height: 118px; }
-  .lh-win-ed textarea { flex: 1; min-height: 100px; border: 0; outline: 0; resize: none; font-size: 14px; padding: 10px 0; background: transparent; width: 100%; line-height: 1.5; }
-  .lh-win-tools { display: flex; align-items: center; gap: 2px; padding: 8px 0; border-top: 1px solid #F0F1F6; }
-  .lh-win-tools button { width: 30px; height: 30px; border: 0; background: transparent; border-radius: 7px; color: var(--text-muted); }
-  .lh-win-tools button:hover { background: var(--primary-50); color: var(--primary); }
-  .lh-win-tools .cnt { margin-left: auto; font-size: 11.5px; color: var(--text-muted); }
-  .lh-win-tools .cnt.warn { color: var(--danger); font-weight: 700; }
-  .lh-win-sec { padding: 10px 16px; border-top: 1px solid var(--border); font-size: 13px; }
-  .lh-win-relbtn { display: inline-flex; align-items: center; gap: 8px; border: 0; background: transparent; padding: 0; font-weight: 700; font-size: 13px; color: var(--text); }
-  .lh-win-relbtn b { color: var(--primary); }
-  .lh-win-relbtn .bi { font-size: 10px; transition: transform .15s; }
-  .lh-win-relbtn[aria-expanded="true"] .bi { transform: rotate(180deg); }
-  .lh-win-rellist { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
-  .lh-rel { display: inline-flex; align-items: center; gap: 6px; background: #F3F4FA; border-radius: 8px; padding: 4px 9px; font-size: 12.5px; font-weight: 600; color: var(--text); text-decoration: none; max-width: 100%; }
-  .lh-rel small { color: var(--text-muted); font-weight: 600; font-size: 11px; }
-  a.lh-rel:hover { background: var(--primary-50); color: var(--primary); }
-  .lh-win-fucheck { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
-  .lh-win-fucheck label { margin: 0; font-weight: 600; cursor: pointer; }
-  .lh-whenbtn { display: inline-flex; align-items: center; gap: 7px; border: 0; background: transparent; font-weight: 700; font-size: 13px; color: var(--text); padding: 3px 6px; border-radius: 7px; }
-  .lh-whenbtn:hover:not(:disabled) { background: var(--primary-50); color: var(--primary); }
-  .lh-whenbtn:disabled { opacity: .5; }
-  .lh-whenbtn .bi { font-size: 10px; }
-  .lh-win-dt { display: flex; gap: 8px; margin-top: 9px; }
-  .lh-win-dt .form-control { font-size: 13px; }
-  .apt-type-group { display: flex; gap: 8px; }
-  .apt-type-option { flex: 1; }
-  .apt-type-option input { display: none; }
-  .apt-type-option label { display: flex; align-items: center; justify-content: center; gap: 7px; border: 1.5px solid var(--border); border-radius: 10px; padding: 8px; font-size: 13px; font-weight: 600; color: var(--text-muted); cursor: pointer; background: #FBFBFE; margin: 0; }
-  .apt-type-option input:checked + label { border-color: var(--primary); color: var(--primary); background: var(--primary-50); }
-  .lh-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
-  .lh-chipbtn { text-align: left; border: 1.5px solid var(--border); background: #FBFBFE; border-radius: 10px; padding: 7px 10px; line-height: 1.25; }
-  .lh-chipbtn b { display: block; font-size: 12.5px; color: var(--text); }
-  .lh-chipbtn small { display: block; font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .lh-chipbtn:hover { border-color: var(--primary-light); }
-  .lh-chipbtn.on { border-color: var(--primary); background: var(--primary-50); }
-  .lh-chipbtn.on b { color: var(--primary); }
-  .lh-win-sum { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-weight: 700; font-size: 13.5px; color: var(--primary); }
-  .lh-win-lbl { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 7px; }
-  .lh-win-foot { display: flex; align-items: center; gap: 10px; padding: 11px 16px; border-top: 1px solid var(--border); background: #FBFBFE; margin-top: auto; flex: none; }
-  .lh-win-msg { font-size: 12.5px; color: var(--danger); font-weight: 600; flex: 1; min-width: 0; }
-  .lh-win.is-note .only-fu, .lh-win.is-fu .only-note { display: none !important; }
-  .lh-pop .it > span:first-of-type:not(.sub) { white-space: nowrap; }
-  .lh-pop .it .sub { margin-left: auto; font-size: 11.5px; color: var(--text-muted); white-space: nowrap; padding-left: 14px; }
-  @media (max-width: 767.98px) {
-    .lh-win { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: 100% !important; max-width: none; min-width: 0; border-radius: 16px 16px 0 0; resize: none; max-height: 88vh; }
-    .lh-win-h { cursor: default; }
-    .lh-win [data-win="big"] { display: none; }
-    .lh-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .lh-actbar { grid-template-columns: 1fr; }
-  }
-  @media (prefers-reduced-motion: reduce) { .lh-actbtn { transition: none; } }
+  /* ---- popover bits ---- */
   .lh-iconbtn:disabled { opacity: .35; pointer-events: none; }
+  .lh-pop .it > span:first-of-type { white-space: nowrap; }
   .lh-pop .it small { font-size: 11.5px; }
   .lh-pop .alist, .lh-pop .clist { max-height: 260px; overflow-y: auto; }
   .lh-pop .it > span:not(.cnt):not(.sdot) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ---- create-lead extras ---- */
   .lh-newform .form-control, .lh-newform .form-select { background: #fff; }
   .lh-imseg { margin-bottom: 10px; max-width: 360px; }
   .lh-imseg button i { font-size: 13px; }

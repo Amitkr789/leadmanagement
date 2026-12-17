@@ -8,9 +8,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
+use App\Models\Concerns\HasFollowUps;
 
 class Deal extends Model
 {
+        use HasFollowUps;   // $deal->followUps, aur record delete hone par uske notes bhi hat jaate hain
     /** key => label + default win probability (%) */
     public const STAGES = [
         'new'         => ['label' => 'New',         'probability' => 10],

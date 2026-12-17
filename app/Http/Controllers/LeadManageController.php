@@ -433,19 +433,30 @@ class LeadManageController extends Controller
        Full page that opens when a lead's name is clicked anywhere in the CRM.
        GET /admin/leads/{id}/view  (route name: leads.profile) */
 
-    public function view($id)
-    {
-        $admin = $this->currentAdmin();
+public function view($id)
+{
+    $admin = $this->currentAdmin();
 
-        $lead = Lead::visibleTo($admin)->with($this->leadRelations())->findOrFail($id);
-        $this->attachDeals([$lead], $admin);
+    $lead = Lead::visibleTo($admin)->with($this->leadRelations())->findOrFail($id);
+    $lead->load(['attachments' => fn ($q) => $q->visibleTo($admin)->with('uploader:id,name')]);
+    $this->attachDeals([$lead], $admin);
 
-        return view('pages.lead-view', [
-            'lead'         => $lead,
-            'leadTypes'    => Lead::LEAD_TYPES,
-            'isSuperAdmin' => $admin->role === 'super_admin',
-        ]);
-    }
+    // other leads that belong to the same contact (same person, earlier / later enquiry)
+    $siblings = $lead->contact_id
+        ? Lead::visibleTo($admin)->where('contact_id', $lead->contact_id)->where('id', '!=', $lead->id)
+            ->latest('id')->limit(5)->get(['id', 'customer_name', 'lead_type', 'created_at'])
+        : collect();
+
+    return view('pages.lead-view', [
+        'lead'         => $lead,
+        'siblings'     => $siblings,
+        'leadTypes'    => Lead::LEAD_TYPES,
+        'admins'       => Admin::orderBy('name')->get(['id', 'name']),
+        'sources'      => ['Website', 'Referral', 'Cold Call', 'Social Media', 'Walk-in', 'Email Campaign', 'Trade Show', 'Other'],
+        'platforms'    => ['Facebook', 'Instagram', 'LinkedIn', 'WhatsApp', 'Other'],
+        'isSuperAdmin' => $admin->role === 'super_admin',
+    ]);
+}
 
     /* ==================== DEALS LINKED TO A LEAD ====================
        A deal is tied to a lead through the lead's CONTACT (deal <-> contacts), and more loosely through the
@@ -628,7 +639,7 @@ class LeadManageController extends Controller
         }
 
         $admin = $this->currentAdmin();
-        $reminder = LeadReminder::whereHas('lead', fn ($q) => $q->visibleTo($admin))
+        $reminder = LeadReminder::onVisibleSubjects($admin)
             ->visibleTo($admin)
             ->findOrFail($id);
 
@@ -656,7 +667,7 @@ class LeadManageController extends Controller
         }
 
         $admin = $this->currentAdmin();
-        $reminder = LeadReminder::whereHas('lead', fn ($q) => $q->visibleTo($admin))
+        $reminder = LeadReminder::onVisibleSubjects($admin)
             ->visibleTo($admin)
             ->findOrFail($id);
 
@@ -670,7 +681,7 @@ class LeadManageController extends Controller
     {
         $admin = $this->currentAdmin();
 
-        LeadReminder::whereHas('lead', fn ($q) => $q->visibleTo($admin))
+        LeadReminder::onVisibleSubjects($admin)
             ->visibleTo($admin)
             ->findOrFail($id)
             ->delete();
@@ -706,21 +717,29 @@ class LeadManageController extends Controller
         $admin = $this->currentAdmin();
         $now = Carbon::now();
 
-        $all = LeadReminder::whereHas('lead', fn ($q) => $q->visibleTo($admin))
-            ->visibleTo($admin)
-            ->where('type', 'reminder')
-            ->where('status', 'scheduled')
-            ->whereNotNull('reminder_date')
-            ->with('lead:id,customer_name')
-            ->get()
-            ->map(function ($reminder) {
-                $reminder->due_at = Carbon::parse(
-                    $reminder->reminder_date->format('Y-m-d') . ' ' . ($reminder->reminder_time ?? '00:00:00')
-                )->toIso8601String();
+        // checkReminders()
+$all = LeadReminder::onVisibleSubjects($admin)
+    ->visibleTo($admin)
+    ->where('type', 'reminder')
+    ->where('status', 'scheduled')
+    ->whereNotNull('reminder_date')
+    ->with(['lead:id,customer_name', 'subject'])
+    ->get()
+    ->map(function ($reminder) {
+        $reminder->due_at = Carbon::parse(
+            $reminder->reminder_date->format('Y-m-d') . ' ' . ($reminder->reminder_time ?? '00:00:00')
+        )->toIso8601String();
 
-                return $reminder;
-            });
+        return $reminder->withSubjectMeta();   // adds subject_meta {type,id,label,url}
+    });
 
+// remindersData()
+$reminders = LeadReminder::onVisibleSubjects($admin)
+    ->visibleTo($admin)
+    ->with(['lead:id,customer_name,product_name,phone,lead_type', 'subject'])
+    ->orderByDesc('id')
+    ->get()
+    ->each(fn ($r) => $r->withSubjectMeta());
         $due = $all->filter(fn ($r) => Carbon::parse($r->due_at)->lte($now))->values();
         $upcoming = $all->filter(fn ($r) => Carbon::parse($r->due_at)->gt($now))->values();
 
@@ -752,7 +771,7 @@ class LeadManageController extends Controller
         }
 
         $admin = $this->currentAdmin();
-        $reminder = LeadReminder::whereHas('lead', fn ($q) => $q->visibleTo($admin))
+        $reminder = LeadReminder::onVisibleSubjects($admin)
             ->visibleTo($admin)
             ->findOrFail($id);
 
@@ -774,7 +793,7 @@ class LeadManageController extends Controller
         }
 
         $admin = $this->currentAdmin();
-        $count = LeadReminder::whereHas('lead', fn ($q) => $q->visibleTo($admin))
+        $count = LeadReminder::onVisibleSubjects($admin)
             ->visibleTo($admin)
             ->whereIn('id', $request->ids)
             ->whereNull('read_at')
@@ -803,7 +822,7 @@ class LeadManageController extends Controller
     {
         $admin = $this->currentAdmin();
 
-        $reminders = LeadReminder::whereHas('lead', fn ($q) => $q->visibleTo($admin))
+        $reminders = LeadReminder::onVisibleSubjects($admin)
             ->visibleTo($admin)
             ->with(['lead:id,customer_name,product_name,phone,lead_type'])
             ->orderByDesc('id')
@@ -811,4 +830,79 @@ class LeadManageController extends Controller
 
         return response()->json(['success' => true, 'reminders' => $reminders]);
     }
+
+
+/* ==================== LEAD PROFILE PAGE ====================
+   GET /admin/leads/{id}/view  (route name: leads.profile) */
+
+
+
+/* ==================== E-MAILS SENT TO / FOR THIS LEAD ====================
+   Rows come from integration_emails (written by the mail composer when it is opened with lead_id).
+   Super admin sees every mail on the lead, everybody else only the mails they sent themselves.
+   GET /admin/leads/{id}/emails              list (no body)
+   GET /admin/leads/{id}/emails/{emailId}    one mail incl. the (already sanitised) HTML body */
+
+private function leadMailQuery(Lead $lead, Admin $admin)
+{
+    $q = \App\Models\IntegrationEmail::where('lead_id', $lead->id);
+
+    if ($admin->tenant_id) {
+        $q->where('tenant_id', $admin->tenant_id);
+    }
+    if ($admin->role !== 'super_admin') {
+        $q->where('admin_id', $admin->id);
+    }
+
+    return $q;
+}
+
+
+public function leadEmails($id)
+{
+    $admin = $this->currentAdmin();
+    $lead  = Lead::visibleTo($admin)->findOrFail($id);
+
+    $rows = $this->leadMailQuery($lead, $admin)->with('sender:id,name')->latest('id')->limit(50)->get()
+        ->map(fn (\App\Models\IntegrationEmail $m) => [
+            'id'      => $m->id,
+            'from'    => $m->from_email,
+            'to'      => $m->to ?? [],
+            'cc'      => $m->cc ?? [],
+            'subject' => $m->subject ?: '(no subject)',
+            'preview' => \Illuminate\Support\Str::limit(\App\Services\Integrations\HtmlSanitizer::toText((string) $m->body_html), 140),
+            'status'  => $m->status,
+            'error'   => $m->error,
+            'sent_at' => ($m->sent_at ?? $m->created_at)?->toIso8601String(),
+            'by'      => $m->sender?->name,
+            'files'   => count($m->attachments ?? []),
+        ])->values();
+
+    return response()->json(['success' => true, 'emails' => $rows]);
+}
+
+public function leadEmail($id, $emailId)
+{
+    $admin = $this->currentAdmin();
+    $lead  = Lead::visibleTo($admin)->findOrFail($id);
+    $m     = $this->leadMailQuery($lead, $admin)->with('sender:id,name')->findOrFail($emailId);
+
+    return response()->json([
+        'success' => true,
+        'email'   => [
+            'id'          => $m->id,
+            'from'        => $m->from_email,
+            'to'          => $m->to ?? [],
+            'cc'          => $m->cc ?? [],
+            'bcc'         => $m->bcc ?? [],
+            'subject'     => $m->subject ?: '(no subject)',
+            'body_html'   => (string) $m->body_html,
+            'attachments' => $m->attachments ?? [],   // [{name, size}]
+            'status'      => $m->status,
+            'error'       => $m->error,
+            'sent_at'     => ($m->sent_at ?? $m->created_at)?->toIso8601String(),
+            'by'          => $m->sender?->name,
+        ],
+    ]);
+}
 }

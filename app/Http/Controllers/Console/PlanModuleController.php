@@ -6,6 +6,7 @@ use App\Models\Plan;
 use App\Models\PlanModule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class PlanModuleController extends Controller
@@ -19,11 +20,8 @@ class PlanModuleController extends Controller
     {
         $d = $this->validated($r);
 
-        $module = PlanModule::create([
+        $module = PlanModule::create($this->attrs($r, $d) + [
             'key' => $this->uniqueKey($d['label']),
-            'label' => $d['label'],
-            'description' => $d['description'] ?? null,
-            'icon' => $d['icon'] ?? 'bi-puzzle',
             // The plan modal's quick-create sends no is_active: new modules start active.
             'is_active' => $r->has('is_active') ? $r->boolean('is_active') : true,
             'sort_order' => (PlanModule::max('sort_order') ?? 0) + 1,
@@ -43,12 +41,7 @@ class PlanModuleController extends Controller
     {
         $d = $this->validated($r, $module);
 
-        $module->update([
-            'label' => $d['label'],
-            'description' => $d['description'] ?? null,
-            'icon' => $d['icon'] ?? $module->icon,
-            'is_active' => $r->boolean('is_active'),
-        ]);
+        $module->update($this->attrs($r, $d, $module) + ['is_active' => $r->boolean('is_active')]);
 
         return $this->respond('Module updated.');
     }
@@ -58,6 +51,30 @@ class PlanModuleController extends Controller
         $module->update(['is_active' => ! $module->is_active]);
 
         return $this->respond($module->is_active ? 'Module activated.' : 'Module switched off. Existing plans keep it.');
+    }
+
+    /** Quick change of availability (Live / Beta / Coming soon) from the list. */
+    public function availability(Request $r, PlanModule $module)
+    {
+        $d = $r->validate(['status' => ['required', Rule::in(array_keys(PlanModule::STATUSES))]]);
+
+        $module->update(['status' => $d['status']]);
+
+        return $this->respond('"' . $module->label . '" is now ' . strtolower(PlanModule::STATUSES[$d['status']]) . '.');
+    }
+
+    public function bulkAvailability(Request $r)
+    {
+        $d = $r->validate([
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer',
+            'status' => ['required', Rule::in(array_keys(PlanModule::STATUSES))],
+        ]);
+
+        $n = PlanModule::whereIn('id', $d['ids'])->update(['status' => $d['status']]);
+        PlanModule::flushCache();
+
+        return $this->respond($n . ' ' . Str::plural('module', $n) . ' marked as ' . strtolower(PlanModule::STATUSES[$d['status']]) . '.');
     }
 
     /** A module can be deleted as long as no plan includes it. */
@@ -117,7 +134,9 @@ class PlanModuleController extends Controller
         $added = 0;
         $order = PlanModule::max('sort_order') ?? 0;
 
-        foreach (PlanModule::STARTER_PACK as $key => [$label, $icon, $description]) {
+        foreach (PlanModule::STARTER_PACK as $key => $row) {
+            [$label, $icon, $description] = $row;
+
             $exists = PlanModule::where('key', $key)->exists()
                 || PlanModule::whereRaw('LOWER(label) = ?', [mb_strtolower($label)])->exists();
 
@@ -131,8 +150,8 @@ class PlanModuleController extends Controller
                 'icon' => $icon,
                 'description' => $description,
                 'is_active' => true,
-                    'sort_order' => ++$order,
-            ]);
+                'sort_order' => ++$order,
+            ] + PlanModule::metaAttributes($row[3] ?? []));
             $added++;
         }
 
@@ -161,6 +180,12 @@ class PlanModuleController extends Controller
             'label' => 'required|string|max:40',
             'description' => 'nullable|string|max:120',
             'icon' => ['nullable', 'string', 'max:40', 'regex:/^bi-[a-z0-9-]+$/'],
+            'status' => ['nullable', Rule::in(array_keys(PlanModule::STATUSES))],
+            'is_integration' => 'nullable|boolean',
+            'integration_category' => ['nullable', Rule::in(array_keys(config('integrations.categories', [])))],
+            'integration_provider' => ['nullable', Rule::in(array_keys(config('integrations.handlers', [])))],
+            'brand_bg' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'brand_fg' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
         ]);
 
         $d['label'] = trim($d['label']);
@@ -173,7 +198,36 @@ class PlanModuleController extends Controller
             throw ValidationException::withMessages(['label' => 'A module with this name already exists.']);
         }
 
+        // One connector belongs to one module, otherwise two modules would unlock the same app.
+        if ($r->boolean('is_integration') && ! empty($d['integration_provider'])) {
+            $used = PlanModule::where('integration_provider', $d['integration_provider'])
+                ->when($module, fn ($q) => $q->where('id', '!=', $module->id))
+                ->exists();
+
+            if ($used) {
+                throw ValidationException::withMessages(['integration_provider' => 'Another module already uses this connector.']);
+            }
+        }
+
         return $d;
+    }
+
+    /** Column values from the form. Integration fields are cleared when the module is not an integration. */
+    private function attrs(Request $r, array $d, ?PlanModule $module = null): array
+    {
+        $int = $r->boolean('is_integration');
+
+        return [
+            'label' => $d['label'],
+            'description' => $d['description'] ?? null,
+            'icon' => $d['icon'] ?? ($module->icon ?? 'bi-puzzle'),
+            'status' => $d['status'] ?? ($module->status ?? 'live'),
+            'is_integration' => $int,
+            'integration_category' => $int ? ($d['integration_category'] ?? 'other') : null,
+            'integration_provider' => $int ? ($d['integration_provider'] ?? null) : null,
+            'brand_bg' => $int ? ($d['brand_bg'] ?? null) : null,
+            'brand_fg' => $int ? ($d['brand_fg'] ?? null) : null,
+        ];
     }
 
     private function rows()

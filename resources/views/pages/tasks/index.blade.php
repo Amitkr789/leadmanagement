@@ -36,6 +36,17 @@
   .tf-status:hover { filter: brightness(.97); }
   .tf-status:focus-visible { outline: 2px solid var(--primary-light); outline-offset: 2px; }
 
+  /* ---- related record chips (deal / lead / contact) ---- */
+  .tf-rel-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 220px; background: #F3F4FA; border-radius: 8px; padding: 4px 9px; font-size: 12.5px; font-weight: 600; color: var(--text); text-decoration: none; white-space: nowrap; }
+  .tf-rel-chip i { color: var(--text-muted); flex-shrink: 0; }
+  .tf-rel-chip span.t { overflow: hidden; text-overflow: ellipsis; }
+  .tf-rel-chip .k { font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
+  a.tf-rel-chip:hover { background: var(--primary-50); color: var(--primary); }
+  a.tf-rel-chip:hover i { color: var(--primary); }
+  .tf-krel { margin-top: 8px; }
+  .tf-rel-detail { display: flex; flex-wrap: wrap; gap: 6px; }
+  .td-meta .m:has(.tf-rel-detail) { grid-column: 1 / -1; }
+
   /* ---- Header: view switch ---- */
   .tf-seg { display: inline-flex; background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 3px; gap: 2px; }
   .tf-seg button { border: 0; background: transparent; border-radius: 9px; padding: 7px 14px; font-size: 13px; font-weight: 700; color: var(--text-muted); display: inline-flex; align-items: center; gap: 7px; transition: all .15s; }
@@ -177,20 +188,6 @@
   .tf-bulk .dropdown-menu { max-height: 280px; overflow-y: auto; }
   @media (max-width: 991.98px) { .tf-bulk { left: 50%; } }
 
-  /* ---- Add / edit modal ---- */
-  .tf-prio-group { display: flex; gap: 8px; flex-wrap: wrap; }
-  .tf-prio { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid var(--border); background: #fff; color: var(--c); border-radius: 10px; padding: 8px 13px; font-size: 13px; font-weight: 700; cursor: pointer; margin: 0; transition: all .15s; text-transform: none; letter-spacing: 0; }
-  .tf-prio.pr-urgent { color: var(--danger); }
-  .tf-prio:hover { border-color: var(--bar); }
-  .btn-check:checked + .tf-prio { background: var(--bar); border-color: var(--bar); color: #fff; box-shadow: 0 6px 14px -5px var(--bar); }
-  .btn-check:focus-visible + .tf-prio { outline: 2px solid var(--primary-light); outline-offset: 2px; }
-  .tf-quickdates { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-  .tf-quickdates button { border: 1px solid var(--border); background: #fff; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--text-muted); padding: 4px 11px; }
-  .tf-quickdates button:hover { border-color: var(--primary-light); color: var(--primary); }
-  .tf-field-err { color: var(--danger); font-size: 12px; font-weight: 600; margin-top: 5px; min-height: 0; }
-  .tf-field-hint { color: var(--warning); font-size: 12px; font-weight: 600; margin-top: 5px; }
-  .tf-has-err .form-control, .tf-has-err .form-select { border-color: var(--danger) !important; }
-
   /* ---- Detail panel ---- */
   .tf-oc { --bs-offcanvas-width: 540px; max-width: 100vw; }
   .tf-oc .offcanvas-body { padding-top: 14px; }
@@ -323,10 +320,17 @@
     <div class="tf-toolbar">
       <div class="tf-search">
         <i class="bi bi-search"></i>
-        <input type="text" class="form-control" id="filterSearch" placeholder="Search tasks or people…" autocomplete="off" aria-label="Search tasks">
+        <input type="text" class="form-control" id="filterSearch" placeholder="Search tasks, people or records…" autocomplete="off" aria-label="Search tasks">
         <kbd>/</kbd>
       </div>
       <select class="form-select tf-select" id="filterPriority" aria-label="Filter by priority"></select>
+      <select class="form-select tf-select" id="filterRelated" aria-label="Filter by related record">
+        <option value="">Any record</option>
+        <option value="deal">Linked to a deal</option>
+        <option value="lead">Linked to a lead</option>
+        <option value="contact">Linked to a contact</option>
+        <option value="none">Not linked</option>
+      </select>
       @if($isSuperAdmin)
       <select class="form-select tf-select" id="filterAssignee" aria-label="Filter by employee"></select>
       @endif
@@ -357,6 +361,7 @@
               @if($isSuperAdmin)<th class="tf-th-check"><input type="checkbox" class="form-check-input" id="selectAllCheck" aria-label="Select all tasks on this page"></th>@endif
               <th>Task</th>
               <th>Priority</th>
+              <th>Related to</th>
               <th>Due</th>
               <th>Status</th>
               <th>Assigned to</th>
@@ -401,64 +406,6 @@
   </div>
   <button type="button" class="btn-bulk danger" id="bulkDeleteBtn"><i class="bi bi-trash"></i>Delete</button>
   <button type="button" class="tf-bulk-x" id="bulkClearBtn" aria-label="Clear selection"><i class="bi bi-x-lg"></i></button>
-</div>
-@endif
-
-<!-- ===================== ADD / EDIT TASK MODAL ===================== -->
-@if($isSuperAdmin)
-<div class="modal fade" id="taskModal" tabindex="-1" aria-labelledby="taskModalTitle">
-  <div class="modal-dialog modal-dialog-centered modal-lg">
-    <div class="modal-content">
-      <form id="taskForm" novalidate>
-        <input type="hidden" id="taskId">
-        <div class="modal-header">
-          <h5 class="modal-title" id="taskModalTitle">Add new task</h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <div class="modal-body">
-          <div class="row g-3">
-            <div class="col-12" data-field="task_name">
-              <label class="form-label" for="taskName">Task name</label>
-              <input type="text" class="form-control" id="taskName" placeholder="e.g. Follow up with vendor about pending invoice" maxlength="255" autocomplete="off">
-              <div class="tf-field-err" id="err_task_name"></div>
-            </div>
-            <div class="col-12" data-field="description">
-              <label class="form-label" for="taskDescription">Description</label>
-              <textarea class="form-control" id="taskDescription" rows="3" placeholder="What needs to be done? Add links, context, expected result…"></textarea>
-              <div class="tf-field-err" id="err_description"></div>
-            </div>
-            <div class="col-12" data-field="priority">
-              <label class="form-label">Priority</label>
-              <div class="tf-prio-group" id="taskPriorityGroup" role="radiogroup" aria-label="Priority"></div>
-              <div class="tf-field-err" id="err_priority"></div>
-            </div>
-            <div class="col-md-6" data-field="assigned_to">
-              <label class="form-label" for="taskAssignedTo">Assign to</label>
-              <select class="form-select" id="taskAssignedTo"></select>
-              <div class="tf-field-err" id="err_assigned_to"></div>
-            </div>
-            <div class="col-md-6" data-field="due_date">
-              <label class="form-label" for="taskDueDate">Due date</label>
-              <input type="date" class="form-control" id="taskDueDate">
-              <div class="tf-quickdates">
-                <button type="button" data-add="0">Today</button>
-                <button type="button" data-add="1">Tomorrow</button>
-                <button type="button" data-add="7">Next week</button>
-                <button type="button" data-add="clear">Clear</button>
-              </div>
-              <div class="tf-field-hint d-none" id="dueHint"><i class="bi bi-exclamation-triangle me-1"></i>This date is in the past.</div>
-              <div class="tf-field-err" id="err_due_date"></div>
-            </div>
-          </div>
-        </div>
-        <div class="modal-footer">
-          <span class="me-auto text-muted-2 fs-12 d-none d-md-inline"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to save</span>
-          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-          <button type="submit" class="btn btn-primary" id="taskSubmitBtn">Add task</button>
-        </div>
-      </form>
-    </div>
-  </div>
 </div>
 @endif
 
@@ -547,6 +494,9 @@
 </div>
 @endif
 
+{{-- Draggable "Add / Edit task" window — reusable on any page: @include('partials.task-window') --}}
+@include('partials.task-window')
+
 <script>
   window.TASK_PAGE_DATA = {
     isSuperAdmin: @json($isSuperAdmin),
@@ -588,7 +538,7 @@
     const BOARD_ORDER = FLOW.filter(s => STATUSES.includes(s)).concat(STATUSES.filter(s => !FLOW.includes(s)));
     const PR_ICON = { low: "bi-arrow-down", medium: "bi-dash-lg", high: "bi-arrow-up", urgent: "bi-lightning-charge-fill" };
     const ST_ICON = { pending: "bi-hourglass-split", in_progress: "bi-arrow-repeat", on_hold: "bi-pause-circle", completed: "bi-check2-circle", reverted: "bi-arrow-counterclockwise" };
-    const ACT_ICON = { created: "bi-plus-circle", assigned: "bi-person-check", updated: "bi-pencil", status_changed: "bi-arrow-repeat", commented: "bi-chat-left-text", attachment_added: "bi-paperclip", attachment_removed: "bi-paperclip", checklist_added: "bi-check2-square", checklist_completed: "bi-check2-all" };
+    const ACT_ICON = { created: "bi-plus-circle", assigned: "bi-person-check", updated: "bi-pencil", status_changed: "bi-arrow-repeat", commented: "bi-chat-left-text", attachment_added: "bi-paperclip", attachment_removed: "bi-paperclip", checklist_added: "bi-check2-square", checklist_completed: "bi-check2-all", linked: "bi-link-45deg" };
     const AVATAR_COLORS = ["#4338CA", "#0891B2", "#B45309", "#16A34A", "#DC2626", "#6D28D9", "#0D9488"];
     const MS_DAY = 86400000;
     const MAX_UPLOAD = 10 * 1024 * 1024;
@@ -620,6 +570,7 @@
       priority: "",
       assignee: "",
       quick: "",
+      related: "",
       page: 1,
     };
 
@@ -684,6 +635,36 @@
       if (n === 1) return { label: lab, rel: "Tomorrow", cls: "soon" };
       return { label: lab, rel: "In " + n + " days", cls: n <= 3 ? "soon" : "" };
     }
+
+    /* ------------------------------------------------------------------ *
+     *  Related records (deal / lead / contact)
+     * ------------------------------------------------------------------ */
+    const REL_URL = { deal: "{{ url('admin/deals') }}", lead: "{{ url('admin/leads') }}", contact: "{{ url('admin/contacts') }}", company: "{{ url('admin/companies') }}" };
+
+    function relItems(t) {
+      const out = [];
+      if (t.deal) out.push({ kind: "Deal", icon: "briefcase", label: t.deal.name, href: REL_URL.deal + "/" + t.deal.id });
+      if (t.lead) out.push({ kind: "Lead", icon: "funnel", label: t.lead.customer_name, href: REL_URL.lead + "?lead=" + t.lead.id });
+      if (t.contact) out.push({ kind: "Contact", icon: "person", label: t.contact.name, href: REL_URL.contact + "?id=" + t.contact.id });
+      if (t.company) out.push({ kind: "Company", icon: "building", label: t.company.name, href: REL_URL.company + "?id=" + t.company.id });
+      return out;
+    }
+    function chipHtml(r, withKind) {
+      return `<a class="tf-rel-chip no-open" href="${esc(r.href)}" title="Open ${esc(r.kind.toLowerCase())}"><i class="bi bi-${r.icon}"></i>${withKind ? `<span class="k">${esc(r.kind)}</span>` : ""}<span class="t">${esc(r.label)}</span></a>`;
+    }
+    function relChip(t) {                       // list cell: the main record only
+      const r = relItems(t)[0];
+      return r ? chipHtml(r, false) : '<span class="text-muted-2">—</span>';
+    }
+    function relRow(t) {                        // board card
+      const r = relItems(t)[0];
+      return r ? `<div class="tf-krel">${chipHtml(r, true)}</div>` : "";
+    }
+    function relDetail(t) {                     // detail panel: every linked record
+      const items = relItems(t);
+      return `<div class="tf-rel-detail">${items.length ? items.map(r => chipHtml(r, true)).join("") : '<span class="text-muted-2">Not linked to any record</span>'}</div>`;
+    }
+    function relText(t) { return relItems(t).map(r => r.label).join(" ").toLowerCase(); }
 
     function toast(type, message) {
       const icons = { success: "bi-check-circle-fill", error: "bi-exclamation-octagon-fill", info: "bi-info-circle-fill" };
@@ -756,8 +737,12 @@
      * ------------------------------------------------------------------ */
     function matches(t, ignoreCategory) {
       const q = state.search.trim().toLowerCase();
-      if (q && !((t.task_name || "").toLowerCase().includes(q) || (t.description || "").toLowerCase().includes(q) || (t.assignee && t.assignee.name.toLowerCase().includes(q)))) return false;
+      if (q && !((t.task_name || "").toLowerCase().includes(q) || (t.description || "").toLowerCase().includes(q) || (t.assignee && t.assignee.name.toLowerCase().includes(q)) || relText(t).includes(q))) return false;
       if (state.priority && t.priority !== state.priority) return false;
+      if (state.related) {
+        const linked = !!(t.deal_id || t.lead_id || t.contact_id || t.company_id);
+        if (state.related === "none" ? linked : !t[state.related + "_id"]) return false;
+      }
       if (state.assignee && String(t.assigned_to) !== String(state.assignee)) return false;
       if (state.quick === "mine" && me && t.assigned_to !== me.id) return false;
       if (state.quick === "today" && (diffDays(t) !== 0 || t.status === "completed")) return false;
@@ -783,7 +768,7 @@
       return arr;
     }
     const filteredList = () => sortList(tasks.filter(t => matches(t)));
-    const hasFilters = () => !!(state.search.trim() || state.priority || state.assignee || state.quick);
+    const hasFilters = () => !!(state.search.trim() || state.priority || state.assignee || state.quick || state.related);
     function resetPage() { state.page = 1; selected.clear(); }
 
     /* ------------------------------------------------------------------ *
@@ -881,6 +866,7 @@
           </div>
         </td>
         <td>${prioPill(t.priority)}</td>
+        <td>${relChip(t)}</td>
         <td><div class="tf-due ${due.cls}"><div class="tf-date">${due.cls === "none" ? "—" : esc(due.label)}</div>${due.rel ? `<div class="tf-rel">${due.rel}</div>` : ""}</div></td>
         <td class="no-open"><select class="tf-status st-${esc(t.status)}" aria-label="Change status">${statusOpts}</select></td>
         <td>${t.assignee ? `<div class="tf-person">${avatar(t.assignee.name, "sm")}<span class="nm">${esc(t.assignee.name)}</span></div>` : '<span class="text-muted-2">Unassigned</span>'}</td>
@@ -901,7 +887,7 @@
     }
 
     function skeletonRows() {
-      const cols = SA ? 8 : 7;
+      const cols = SA ? 9 : 8;
       return Array.from({ length: 6 }, () => `<tr>${Array.from({ length: cols }, (_, i) => `<td><span class="tf-skel" style="height:${i === (SA ? 1 : 0) ? 34 : 18}px;width:${i === (SA ? 1 : 0) ? "85%" : "60%"}"></span></td>`).join("")}</tr>`).join("");
     }
 
@@ -924,7 +910,7 @@
       state.page = Math.min(state.page, totalPages);
       const start = (state.page - 1) * state.pageSize;
       const items = filtered.slice(start, start + state.pageSize);
-      const cols = SA ? 8 : 7;
+      const cols = SA ? 9 : 8;
 
       tbody.innerHTML = items.length ? items.map(rowHtml).join("") : `<tr><td colspan="${cols}">${emptyState(tasks.length === 0)}</td></tr>`;
 
@@ -960,7 +946,7 @@
             <ul class="dropdown-menu dropdown-menu-end"><li><h6 class="dropdown-header">Move to</h6></li>${moves}</ul>
           </div>
         </div>
-        <div class="tf-kmeta">${prioPill(t.priority)}${due.cls !== "none" ? `<span class="tf-kdue ${due.cls}"><i class="bi bi-calendar-event"></i>${esc(due.cls === "over" ? due.rel : due.cls === "today" ? "Today" : due.label)}</span>` : ""}</div>
+        ${relRow(t)}<div class="tf-kmeta">${prioPill(t.priority)}${due.cls !== "none" ? `<span class="tf-kdue ${due.cls}"><i class="bi bi-calendar-event"></i>${esc(due.cls === "over" ? due.rel : due.cls === "today" ? "Today" : due.label)}</span>` : ""}</div>
         ${total ? `<div class="tf-kprog"><div class="cl-progress"><span class="${pct === 100 ? "full" : ""}" style="width:${pct}%"></span></div><span>${done}/${total}</span></div>` : ""}
         <div class="tf-kfoot">
           <div class="tf-kicons">${t.comments_count ? `<span><i class="bi bi-chat-left-text"></i>${t.comments_count}</span>` : ""}${t.attachments_count ? `<span><i class="bi bi-paperclip"></i>${t.attachments_count}</span>` : ""}</div>
@@ -1084,8 +1070,8 @@
     function exportCsv() {
       const list = state.view === "list" ? filteredList() : sortList(tasks.filter(t => matches(t, true)));
       if (!list.length) { toast("info", "Nothing to export for the current filters."); return; }
-      const head = ["ID", "Task", "Description", "Priority", "Status", "Due date", "Assigned to", "Assigned by", "Checklist", "Comments", "Files"];
-      const rows = list.map(t => [t.id, t.task_name, t.description || "", cap(t.priority), label(t.status), t.due_date ? String(t.due_date).slice(0, 10) : "", t.assignee ? t.assignee.name : "", t.assigner ? t.assigner.name : "", (t.checklist_items_count ? (t.checklist_done_count || 0) + "/" + t.checklist_items_count : ""), t.comments_count || 0, t.attachments_count || 0]);
+      const head = ["ID", "Task", "Description", "Priority", "Related to", "Status", "Due date", "Assigned to", "Assigned by", "Checklist", "Comments", "Files"];
+      const rows = list.map(t => [t.id, t.task_name, t.description || "", cap(t.priority), relItems(t).map(r => r.kind + ": " + r.label).join(" | "), label(t.status), t.due_date ? String(t.due_date).slice(0, 10) : "", t.assignee ? t.assignee.name : "", t.assigner ? t.assigner.name : "", (t.checklist_items_count ? (t.checklist_done_count || 0) + "/" + t.checklist_items_count : ""), t.comments_count || 0, t.attachments_count || 0]);
       const csv = "﻿" + [head].concat(rows).map(r => r.map(csvCell).join(",")).join("\r\n");
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -1096,77 +1082,24 @@
     }
 
     /* ------------------------------------------------------------------ *
-     *  Add / edit modal
+     *  Add / edit — the draggable task window (partials/task-window.blade.php)
      * ------------------------------------------------------------------ */
-    function clearFormErrors() {
-      $$("#taskForm .tf-field-err").forEach(e => e.textContent = "");
-      $$("#taskForm .tf-has-err").forEach(e => e.classList.remove("tf-has-err"));
-    }
-    function showFieldError(field, msg) {
-      const el = $("#err_" + field); if (el) el.textContent = msg;
-      const wrap = $(`#taskForm [data-field="${field}"]`); if (wrap) wrap.classList.add("tf-has-err");
-    }
-    function updateDueHint() {
-      const v = $("#taskDueDate").value, d = parseYmd(v);
-      $("#dueHint").classList.toggle("d-none", !(d && d < startOfToday()));
-    }
-
     function openTaskModal(id) {
       if (!SA) return;
-      $("#taskForm").reset();
-      clearFormErrors();
-      $("#taskId").value = "";
       const t = id ? byId(id) : null;
-      $("#taskModalTitle").textContent = t ? "Edit task" : "Add new task";
-      $("#taskSubmitBtn").textContent = t ? "Save changes" : "Add task";
-      const prio = t ? t.priority : (PRIORITIES.includes("medium") ? "medium" : PRIORITIES[0]);
-      const radio = $(`#taskPriorityGroup input[value="${prio}"]`); if (radio) radio.checked = true;
-      if (t) {
-        $("#taskId").value = t.id;
-        $("#taskName").value = t.task_name;
-        $("#taskDescription").value = t.description || "";
-        $("#taskDueDate").value = t.due_date ? String(t.due_date).slice(0, 10) : "";
-        $("#taskAssignedTo").value = t.assigned_to || "";
-      }
-      updateDueHint();
-      bootstrap.Modal.getOrCreateInstance($("#taskModal")).show();
+      if (window.TaskWindow) window.TaskWindow.open(t ? { task: t } : {});
     }
 
-    async function submitTaskForm(e) {
-      e.preventDefault();
-      clearFormErrors();
-      const id = $("#taskId").value;
-      const prio = $("#taskPriorityGroup input:checked");
-      const payload = {
-        task_name: $("#taskName").value.trim(),
-        description: $("#taskDescription").value.trim(),
-        priority: prio ? prio.value : "medium",
-        due_date: $("#taskDueDate").value || null,
-        assigned_to: $("#taskAssignedTo").value,
-      };
-      let bad = false;
-      if (!payload.task_name) { showFieldError("task_name", "Please enter a task name."); bad = true; }
-      if (!payload.assigned_to) { showFieldError("assigned_to", "Please choose who this task is for."); bad = true; }
-      if (bad) { const first = $("#taskForm .tf-has-err .form-control, #taskForm .tf-has-err .form-select"); if (first) first.focus(); return; }
-
-      const btn = $("#taskSubmitBtn");
-      setBusy(btn, true, id ? "Saving…" : "Adding…");
-      const res = await api(id ? url(CFG.routes.update, id) : CFG.routes.store, { method: id ? "PUT" : "POST", json: payload });
-      setBusy(btn, false);
-
-      if (!res.success) {
-        if (res.errors) Object.keys(res.errors).forEach(f => showFieldError(f, res.errors[f][0]));
-        else toast("error", res.message || "Something went wrong.");
-        return;
-      }
-      if (id) { tasks = tasks.map(t => t.id === +id ? res.task : t); }
-      else { tasks.unshift(res.task); state.page = 1; }
-      flashId = res.task.id;
+    // the window tells every page when a task was created / edited
+    window.addEventListener("task:saved", e => {
+      const nt = e.detail && e.detail.task;
+      if (!nt) return;
+      const i = tasks.findIndex(t => t.id === nt.id);
+      if (i >= 0) tasks[i] = Object.assign(tasks[i], nt); else { tasks.unshift(nt); state.page = 1; }
+      flashId = nt.id;
       renderAll();
-      bootstrap.Modal.getOrCreateInstance($("#taskModal")).hide();
-      toast("success", res.message || "Saved.");
-      if (id && detail.id === +id) openTaskDetail(+id, true);
-    }
+      if (detail.id === nt.id) openTaskDetail(nt.id, true);
+    });
 
     /* ------------------------------------------------------------------ *
      *  Detail panel
@@ -1206,6 +1139,7 @@
         ["Assigned to", t.assignee ? `${avatar(t.assignee.name, "sm")}<span>${esc(t.assignee.name)}</span>` : "Unassigned"],
         ["Assigned by", t.assigner ? `${avatar(t.assigner.name, "sm")}<span>${esc(t.assigner.name)}</span>` : "—"],
         ["Created", esc(fullDate(t.created_at)) || "—"],
+        ["Related to", relDetail(t)],
       ];
       if (t.status === "completed" && t.completed_at) metas.push(["Completed", esc(fullDate(t.completed_at))]);
       $("#tdMeta").innerHTML = metas.map(m => `<div class="m"><div class="k">${m[0]}</div><div class="v">${m[1]}</div></div>`).join("");
@@ -1396,8 +1330,8 @@
      *  Event wiring
      * ------------------------------------------------------------------ */
     function clearFilters() {
-      state.search = ""; state.priority = ""; state.assignee = ""; state.quick = "";
-      $("#filterSearch").value = ""; $("#filterPriority").value = "";
+      state.search = ""; state.priority = ""; state.assignee = ""; state.quick = ""; state.related = "";
+      $("#filterSearch").value = ""; $("#filterPriority").value = ""; $("#filterRelated").value = "";
       const a = $("#filterAssignee"); if (a) a.value = "";
       resetPage(); renderAll();
     }
@@ -1416,8 +1350,6 @@
       $("#sortSelect").value = ["newest", "oldest", "due", "priority", "name"].includes(state.sort) ? state.sort : "newest";
       $("#pageSizeSelect").value = String(state.pageSize);
       if (SA) {
-        $("#taskPriorityGroup").innerHTML = PRIORITIES.map(p => `<input type="radio" class="btn-check" name="taskPriority" id="prio_${p}" value="${p}" autocomplete="off"><label class="tf-prio pr-${p}" for="prio_${p}"><i class="bi ${PR_ICON[p] || "bi-dash-lg"}"></i>${cap(p)}</label>`).join("");
-        $("#taskAssignedTo").innerHTML = `<option value="">Select employee</option>` + (CFG.admins || []).map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join("");
         $("#bulkStatusMenu").innerHTML = STATUSES.map(s => `<li><a class="dropdown-item" href="#" data-bulk-status="${s}"><i class="bi ${ST_ICON[s] || "bi-circle"} me-2"></i>${label(s)}</a></li>`).join("");
         $("#bulkAssignMenu").innerHTML = (CFG.admins || []).map(a => `<li><a class="dropdown-item" href="#" data-bulk-assign="${a.id}">${avatar(a.name, "sm")}<span class="ms-2">${esc(a.name)}</span></a></li>`).join("");
       }
@@ -1432,6 +1364,7 @@
       let st;
       $("#filterSearch").addEventListener("input", e => { clearTimeout(st); const v = e.target.value; st = setTimeout(() => { state.search = v; resetPage(); renderAll(); }, 120); });
       $("#filterPriority").addEventListener("change", e => { state.priority = e.target.value; resetPage(); renderAll(); });
+      $("#filterRelated").addEventListener("change", e => { state.related = e.target.value; resetPage(); renderAll(); });
       if (fa) fa.addEventListener("change", e => { state.assignee = e.target.value; resetPage(); renderAll(); });
       $("#sortSelect").addEventListener("change", e => { state.sort = e.target.value; store.set("tf_sort", state.sort); resetPage(); renderAll(); });
       $("#pageSizeSelect").addEventListener("change", e => { state.pageSize = +e.target.value; store.set("tf_psize", state.pageSize); state.page = 1; renderAll(); });
@@ -1533,28 +1466,14 @@
         if (status) setStatus(id, status);
       });
 
-      // ---- add / edit modal ----
-      if (SA) {
-        $("#taskForm").addEventListener("submit", submitTaskForm);
-        $("#taskForm").addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); $("#taskForm").requestSubmit(); } });
-        $("#taskForm").addEventListener("input", e => { const w = e.target.closest("[data-field]"); if (w) { w.classList.remove("tf-has-err"); const er = $(".tf-field-err", w); if (er) er.textContent = ""; } });
-        $("#taskDueDate").addEventListener("input", updateDueHint);
-        $(".tf-quickdates").addEventListener("click", e => {
-          const b = e.target.closest("[data-add]"); if (!b) return;
-          if (b.dataset.add === "clear") $("#taskDueDate").value = "";
-          else { const d = startOfToday(); d.setDate(d.getDate() + +b.dataset.add); $("#taskDueDate").value = ymd(d); }
-          updateDueHint();
-        });
-        $("#taskModal").addEventListener("shown.bs.modal", () => $("#taskName").focus());
-      }
-
       // ---- detail panel ----
       $("#tdStatusSelect").addEventListener("change", e => { if (detail.id) setStatus(detail.id, e.target.value); });
       $("#tdTabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) setTab(b.dataset.tab); });
       $("#tdBanner").addEventListener("click", e => { if (e.target.closest('[data-act="complete"]') && detail.id) setStatus(detail.id, "completed"); });
       $("#taskDetailOffcanvas").addEventListener("hidden.bs.offcanvas", () => { detail.id = null; detail.task = null; detail.tab = null; });
       if (SA) {
-        $("#tdEditBtn").addEventListener("click", () => { const id = detail.id; closeDetailThen(() => openTaskModal(id)); });
+        // the task window opens on top of the panel (it moves inside it, so typing keeps working)
+        $("#tdEditBtn").addEventListener("click", () => openTaskModal(detail.id));
         $("#tdDupBtn").addEventListener("click", () => { const id = detail.id; closeDetailThen(() => duplicateTask(id)); });
         $("#tdDelBtn").addEventListener("click", () => { const id = detail.id; closeDetailThen(() => askDelete([id])); });
       }

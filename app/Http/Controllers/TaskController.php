@@ -4,6 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\Admin;
+use App\Models\Company;
+use App\Models\Contact;
+use App\Models\Deal;
+use App\Models\Lead;
 use App\Models\Task;
 use App\Models\TaskActivityLog;
 use App\Models\TaskChecklistItem;
@@ -11,6 +15,7 @@ use App\Notifications\TaskAssignedNotification;
 use App\Notifications\TaskCommentedNotification;
 use App\Notifications\TaskStatusUpdatedNotification;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -78,20 +83,27 @@ class TaskController extends Controller
         }
 
         $data = $request->validate([
-            'task_name'   => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'priority'    => 'required|in:' . implode(',', self::PRIORITIES),
-            'due_date'    => 'nullable|date',
-            'assigned_to' => 'required|exists:admins,id',
+            'task_name'    => 'required|string|max:255',
+            'description'  => 'nullable|string',
+            'priority'     => 'required|in:' . implode(',', self::PRIORITIES),
+            'due_date'     => 'nullable|date',
+            'assigned_to'  => 'required|exists:admins,id',
+            'related_type' => 'nullable|in:deal,lead,contact',
+            'related_id'   => 'nullable|integer',
         ]);
 
-        $task = Task::create($data + [
+        $links = $this->resolveLinks($admin, $data['related_type'] ?? null, $data['related_id'] ?? null);
+
+        $task = Task::create(Arr::except($data, ['related_type', 'related_id']) + $links + [
             'assigned_by' => $admin->id,
             'status'      => 'pending',
         ]);
 
         $this->log($task, $admin, 'created', "{$admin->name} created this task.");
         $this->log($task, $admin, 'assigned', "{$admin->name} assigned this task to {$task->assignee->name}.");
+        if (array_filter($links)) {
+            $this->log($task, $admin, 'linked', "{$admin->name} linked this task to " . $this->linkLabel($task) . '.');
+        }
 
         if ($task->assignee && $task->assignee->id !== $admin->id) {
             $task->assignee->notify(new TaskAssignedNotification($task));
@@ -105,7 +117,7 @@ class TaskController extends Controller
     }
 
     /* =========================================================
-     |  Update details / reassign — super admin only
+     |  Update details / reassign / re-link — super admin only
      * ========================================================= */
 
     public function update(Request $request, Task $task)
@@ -117,17 +129,31 @@ class TaskController extends Controller
         }
 
         $data = $request->validate([
-            'task_name'   => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'priority'    => 'required|in:' . implode(',', self::PRIORITIES),
-            'due_date'    => 'nullable|date',
-            'assigned_to' => 'required|exists:admins,id',
+            'task_name'    => 'required|string|max:255',
+            'description'  => 'nullable|string',
+            'priority'     => 'required|in:' . implode(',', self::PRIORITIES),
+            'due_date'     => 'nullable|date',
+            'assigned_to'  => 'required|exists:admins,id',
+            'related_type' => 'nullable|in:deal,lead,contact',
+            'related_id'   => 'nullable|integer',
         ]);
+
+        $payload   = Arr::except($data, ['related_type', 'related_id']);
+        $relinked  = false;
+        $links     = [];
+
+        // the draggable task window always sends related_type (null = "no link"); older callers don't send it at all
+        if ($request->has('related_type')) {
+            $links    = $this->resolveLinks($admin, $data['related_type'] ?? null, $data['related_id'] ?? null);
+            $before   = array_map('intval', $task->only(['deal_id', 'lead_id', 'contact_id', 'company_id']));
+            $relinked = $before !== array_map('intval', $links);
+            $payload += $links;
+        }
 
         // (int) on both sides: the request sends "3", the DB holds 3 — a strict
         // comparison of the raw values would log a reassignment on every edit.
         $previousAssignee = (int) $task->assigned_to;
-        $task->update($data);
+        $task->update($payload);
 
         $this->log($task, $admin, 'updated', "{$admin->name} updated this task's details.");
 
@@ -136,6 +162,13 @@ class TaskController extends Controller
             if ($task->assignee && $task->assignee->id !== $admin->id) {
                 $task->assignee->notify(new TaskAssignedNotification($task));
             }
+        }
+
+        if ($relinked) {
+            $task->unsetRelations();
+            $this->log($task, $admin, 'linked', array_filter($links)
+                ? "{$admin->name} linked this task to " . $this->linkLabel($task) . '.'
+                : "{$admin->name} removed the link to a record.");
         }
 
         return response()->json([
@@ -157,7 +190,7 @@ class TaskController extends Controller
             return response()->json(['success' => false, 'message' => 'Only a super admin can duplicate tasks.'], 403);
         }
 
-        $copy = $task->replicate(['status', 'completed_at']);
+        $copy = $task->replicate(['status', 'completed_at']);   // keeps the deal / lead / contact link
         $copy->task_name    = Str::limit($task->task_name, 240, '') . ' (Copy)';
         $copy->status       = 'pending';
         $copy->completed_at = null;
@@ -196,16 +229,93 @@ class TaskController extends Controller
             return response()->json(['success' => false, 'message' => 'You do not have access to this task.'], 403);
         }
 
-        $task->load([
+        $task->load(array_merge([
             'assignee:id,name',
             'assigner:id,name',
             'comments.author:id,name',
             'attachments.uploader:id,name',
             'activityLogs.admin:id,name',
             'checklistItems',
-        ]);
+        ], Task::LINK_RELATIONS));
 
         return response()->json(['success' => true, 'task' => $task]);
+    }
+
+    /* =========================================================
+     |  Related-record lookup + "tasks of this record"
+     * ========================================================= */
+
+    /**
+     * GET ?type=deal|lead|contact&q=...   or   ?type=deal&id=12
+     * Feeds the record picker of the draggable task window. Rows: {type, id, title, sub, company}
+     */
+    public function lookup(Request $request)
+    {
+        $admin = auth('admin')->user();
+        $type  = $request->query('type');
+        $id    = $request->query('id');
+        $q     = trim((string) $request->query('q', ''));
+        $like  = '%' . addcslashes($q, '%_\\') . '%';
+
+        if ($type === 'deal' && class_exists(Deal::class)) {
+            $query = Deal::visibleTo($admin)->with('company:id,name')->latest('id');
+            if ($id) {
+                $query->whereKey($id);
+            } elseif ($q !== '') {
+                $query->where(fn ($w) => $w->where('name', 'like', $like)->orWhereHas('company', fn ($c) => $c->where('name', 'like', $like)));
+            }
+            $items = $query->limit(8)->get()->map(fn ($d) => [
+                'type'    => 'deal',
+                'id'      => $d->id,
+                'title'   => $d->name,
+                'sub'     => (Deal::STAGES[$d->stage]['label'] ?? ucfirst($d->stage)) . ' · ₹' . number_format((float) $d->amount),
+                'company' => $d->company?->name,
+            ]);
+        } elseif ($type === 'lead') {
+            $query = Lead::visibleTo($admin)->with('company:id,name')->latest('id');
+            if ($id) {
+                $query->whereKey($id);
+            } elseif ($q !== '') {
+                $query->where(fn ($w) => $w->where('customer_name', 'like', $like)->orWhere('phone', 'like', $like)->orWhere('company_name', 'like', $like));
+            }
+            $items = $query->limit(8)->get()->map(fn ($l) => [
+                'type'    => 'lead',
+                'id'      => $l->id,
+                'title'   => $l->customer_name,
+                'sub'     => implode(' · ', array_filter([ucfirst((string) $l->lead_type), $l->phone])),
+                'company' => $l->company?->name ?? $l->company_name,
+            ]);
+        } elseif ($type === 'contact') {
+            $query = Contact::visibleTo($admin)->with('company:id,name')->latest('id');
+            if ($id) {
+                $query->whereKey($id);
+            } elseif ($q !== '') {
+                $query->where(fn ($w) => $w->where('name', 'like', $like)->orWhere('email', 'like', $like)->orWhere('phone', 'like', $like));
+            }
+            $items = $query->limit(8)->get()->map(fn ($c) => [
+                'type'    => 'contact',
+                'id'      => $c->id,
+                'title'   => $c->name,
+                'sub'     => implode(' · ', array_filter([$c->email, $c->phone])),
+                'company' => $c->company?->name,
+            ]);
+        } else {
+            return response()->json(['success' => false, 'message' => 'Unknown record type.'], 422);
+        }
+
+        return response()->json(['success' => true, 'items' => $items->values()]);
+    }
+
+    /** Tasks of one deal / lead / contact / company — for a "Tasks" panel on those pages. */
+    public function forRecord($type, $id)
+    {
+        $column = ['deal' => 'deal_id', 'lead' => 'lead_id', 'contact' => 'contact_id', 'company' => 'company_id'][$type] ?? null;
+        abort_unless($column, 404);
+
+        return response()->json([
+            'success' => true,
+            'tasks'   => $this->taskQuery(auth('admin')->user())->where($column, $id)->latest('id')->get(),
+        ]);
     }
 
     /* =========================================================
@@ -565,7 +675,7 @@ class TaskController extends Controller
     {
         return Task::query()
             ->visibleTo($admin)
-            ->with(['assignee:id,name', 'assigner:id,name'])
+            ->with(array_merge(['assignee:id,name', 'assigner:id,name'], Task::LINK_RELATIONS))
             ->withCount($this->countRelations());
     }
 
@@ -573,7 +683,7 @@ class TaskController extends Controller
     private function hydrate(Task $task): Task
     {
         return $task
-            ->load(['assignee:id,name', 'assigner:id,name'])
+            ->load(array_merge(['assignee:id,name', 'assigner:id,name'], Task::LINK_RELATIONS))
             ->loadCount($this->countRelations());
     }
 
@@ -585,6 +695,45 @@ class TaskController extends Controller
             'checklistItems',
             'checklistItems as checklist_done_count' => fn($q) => $q->where('is_done', true),
         ];
+    }
+
+    /**
+     * deal / lead / contact  ->  the four link columns. The company is derived, so a task made from a
+     * deal still shows up under that deal's company. Unknown / not-visible records give a 404.
+     */
+    private function resolveLinks(Admin $admin, ?string $type, $id): array
+    {
+        $links = ['deal_id' => null, 'lead_id' => null, 'contact_id' => null, 'company_id' => null];
+
+        if (!$type || !$id) {
+            return $links;
+        }
+
+        if ($type === 'deal') {
+            $deal  = Deal::visibleTo($admin)->findOrFail($id);
+            $links = ['deal_id' => $deal->id, 'lead_id' => null, 'contact_id' => null, 'company_id' => $deal->company_id];
+        } elseif ($type === 'lead') {
+            $lead  = Lead::visibleTo($admin)->findOrFail($id);
+            $links = ['deal_id' => null, 'lead_id' => $lead->id, 'contact_id' => $lead->contact_id, 'company_id' => $lead->company_id];
+        } else {
+            $contact = Contact::visibleTo($admin)->findOrFail($id);
+            $links   = ['deal_id' => null, 'lead_id' => null, 'contact_id' => $contact->id, 'company_id' => $contact->company_id];
+        }
+
+        return $links;
+    }
+
+    /** "deal "Sharma Traders — 50 units"" — used in the activity log. */
+    private function linkLabel(Task $task): string
+    {
+        $task->loadMissing(Task::LINK_RELATIONS);
+
+        if ($task->deal)    return 'deal "' . $task->deal->name . '"';
+        if ($task->lead)    return 'lead "' . $task->lead->customer_name . '"';
+        if ($task->contact) return 'contact "' . $task->contact->name . '"';
+        if ($task->company) return 'company "' . $task->company->name . '"';
+
+        return 'a record';
     }
 
     private function applyStatus(Task $task, Admin $admin, string $status): void

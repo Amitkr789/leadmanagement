@@ -11,8 +11,6 @@
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
 <link href="assets/css/style.css" rel="stylesheet">
 <link href="{{ asset('assets/css/style.css') }}" rel="stylesheet">
-<link rel="icon" type="image/svg+xml" href="{{ asset('assets/images/leadfrost-icon.svg') }}"> 
-
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
@@ -20,6 +18,8 @@
   <div class="app-shell">
 
 @include('partials.sidebar')
+@include('partials.activity-assets')
+@include('partials.task-window')
 @yield('content')
 @include('partials.models')
 </div>
@@ -124,5 +124,7 @@ document.addEventListener("DOMContentLoaded", () => {
 <script src="{{ asset('assets/js/dashboard.js') }}"></script>
 <script src="{{ asset('assets/js/shared.js') }}"></script>
 <script src="{{ asset('assets/js/lf-notifications.js') }}?v=1"></script>
+{{-- Reusable mail composer: loads its CSS/JS only when the plan includes the "integrations" module --}}
+@include('partials.mail-composer')
 </body>
 </html>

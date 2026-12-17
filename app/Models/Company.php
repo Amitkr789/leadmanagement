@@ -5,12 +5,13 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use App\Models\Concerns\HasFollowUps;
 
 /** A company in the lead directory (a customer's customer). Not the SaaS tenant. */
 class Company extends Model
 {
     use BelongsToTenant;
-
+        use HasFollowUps;   // $deal->followUps, aur record delete hone par uske notes bhi hat jaate hain
     protected $fillable = ['name', 'website', 'phone', 'gst_number', 'address', 'created_by'];
 
     public function contacts()

@@ -157,7 +157,7 @@
             @foreach ($featureMap as $key => $f)
               <label class="feat is-custom">
                 <input type="checkbox" name="features[]" value="{{ $key }}">
-                <span><i class="bi {{ $f['icon'] }}"></i>{{ $f['label'] }}</span>
+                <span><i class="bi {{ $f['icon'] }}"></i>{{ $f['label'] }}@if (($f['status'] ?? 'live') !== 'live')<em class="pf-tag {{ $f['status'] }}">{{ $f['status'] === 'beta' ? 'Beta' : 'Soon' }}</em>@endif</span>
                 <button type="button" class="pf-chip-del js-mod-del" title="Delete module" aria-label="Delete {{ $f['label'] }}"
                         data-label="{{ $f['label'] }}" data-url="{{ route('console.modules.destroy', $f['id']) }}"><i class="bi bi-x"></i></button>
               </label>

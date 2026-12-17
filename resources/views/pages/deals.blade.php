@@ -1419,8 +1419,19 @@
     try { await navigator.clipboard.writeText(txt); toast(msg || "Copied", "dark"); } catch (e) { toast("Couldn't copy.", "danger"); }
   }
   const ageDays = iso => { const t = new Date(iso).getTime(); return isNaN(t) ? null : Math.max(0, Math.floor((Date.now() - t) / 86400000)); };
-  const qa = (href, icon, title, cls, ext) => `<a class="dl-qa ${cls || ""} ${href ? "" : "off"}" ${href ? `href="${esc(href)}"` : ""} ${ext && href ? 'target="_blank" rel="noopener"' : ""} title="${esc(title)}" aria-label="${esc(title)}"><i class="bi bi-${icon}"></i></a>`;
+const qa = (href, icon, title, cls, ext) => {
+    const isMail = cls === "mail" && !!href;
 
+    return `<a class="dl-qa ${cls || ""} ${href ? "" : "off"}"
+        ${isMail
+            ? `href="javascript:void(0)" data-lf-mail="${esc(href)}"`
+            : (href ? `href="${esc(href)}"` : "")}
+        ${ext && href && !isMail ? 'target="_blank" rel="noopener"' : ""}
+        title="${esc(title)}"
+        aria-label="${esc(title)}">
+        <i class="bi bi-${icon}"></i>
+    </a>`;
+};
   function openDetail(id) {
     const d = deals.find(x => x.id === id);
     if (!d) return;
@@ -1478,7 +1489,6 @@
           ? '<button type="button" class="btn btn-success btn-sm" data-dr="won"><i class="bi bi-trophy-fill me-1"></i>Mark won</button><button type="button" class="btn btn-outline-danger btn-sm" data-dr="lost"><i class="bi bi-x-circle me-1"></i>Mark lost</button>'
           : '<button type="button" class="btn btn-outline-primary btn-sm" data-dr="reopen"><i class="bi bi-arrow-counterclockwise me-1"></i>Reopen deal</button>'}
         <span class="sp"></span>
-        ${prim ? qa(prim.phone ? "tel:" + prim.phone : null, "telephone", "Call " + prim.name) + qa(waLink(prim.phone), "whatsapp", "WhatsApp " + prim.name, "wa", true) + qa(prim.email ? "mailto:" + prim.email : null, "envelope", "Email " + prim.name) : ""}
       </div>
       ${metricsHtml(d)}`;
     renderBody();
@@ -1542,15 +1552,16 @@
         : `<div class="dl-empty-assoc"><div class="dl-co-ic"><i class="bi bi-building-add"></i></div><div><div class="nm">No company linked</div><small>Link a company to see its GST, phone and address here.</small></div><button type="button" class="btn btn-sm btn-outline-primary ms-auto" data-dr="coChange">Add company</button></div>`;
       h += sect("company", "building", "Company", inner, c ? '<button type="button" class="dl-link" data-dr="coChange">Change</button><button type="button" class="dl-link" style="color:var(--danger)" data-dr="coRemove">Remove</button>' : "");
     }
-    if (assoc === "contact") h += pickSect("person-plus", "Add contact");
-    else {
-      const inner = cts.length ? cts.map((x, i) => `<div class="dl-person">${avatarHtml(x.name)}<div class="pm"><div class="nm">${esc(x.name)}${i === 0 ? '<span class="dl-tag">Primary</span>' : ""}</div>
-            ${x.email ? `<small><i class="bi bi-envelope"></i>${esc(x.email)}</small>` : ""}${x.phone ? `<small><i class="bi bi-telephone"></i>${esc(x.phone)}</small>` : ""}${!x.email && !x.phone ? "<small>No contact details</small>" : ""}</div>
-          <div class="pa">${qa(x.phone ? "tel:" + x.phone : null, "telephone", "Call " + x.name)}${qa(waLink(x.phone), "whatsapp", "WhatsApp " + x.name, "wa", true)}${qa(x.email ? "mailto:" + x.email : null, "envelope", "Email " + x.name)}
+   if (assoc === "contact") h += pickSect("person-plus", "Add contact");
+else {
+    const inner = cts.length ? cts.map((x, i) => `<div class="dl-person">${avatarHtml(x.name)}<div class="pm"><div class="nm">${esc(x.name)}${i === 0 ? '<span class="dl-tag">Primary</span>' : ""}</div>
+        ${x.email ? `<small><i class="bi bi-envelope"></i>${esc(x.email)}</small>` : ""}${x.phone ? `<small><i class="bi bi-telephone"></i>${esc(x.phone)}</small>` : ""}${!x.email && !x.phone ? "<small>No contact details</small>" : ""}</div>
+        <div class="pa">${qa(x.phone ? "tel:" + x.phone : null, "telephone", "Call " + x.name)}${qa(waLink(x.phone), "whatsapp", "WhatsApp " + x.name, "wa", true)}${qa(x.email || null, "envelope", "Email " + x.name, "mail")}
             <button type="button" class="dl-iconbtn danger" data-dr="ctRemove" data-id="${x.id}" title="Remove from deal" aria-label="Remove ${esc(x.name)}"><i class="bi bi-x-lg"></i></button></div></div>`).join("")
         : '<div class="dl-empty-assoc"><div class="dl-co-ic"><i class="bi bi-person-plus"></i></div><div><div class="nm">No contacts linked yet</div><small>Add the people you are dealing with.</small></div><button type="button" class="btn btn-sm btn-outline-primary ms-auto" data-dr="ctAdd">Add contact</button></div>';
-      h += sect("contacts", "people", `Contacts <span class="dl-more-c" style="margin-left:0">${cts.length}</span>`, inner, cts.length ? '<button type="button" class="dl-link" data-dr="ctAdd"><i class="bi bi-plus-lg me-1"></i>Add contact</button>' : "");
-    }
+
+    h += sect("contacts", "people", `Contacts <span class="dl-more-c" style="margin-left:0">${cts.length}</span>`, inner, cts.length ? '<button type="button" class="dl-link" data-dr="ctAdd"><i class="bi bi-plus-lg me-1"></i>Add contact</button>' : "");
+}
     return h;
   }
 

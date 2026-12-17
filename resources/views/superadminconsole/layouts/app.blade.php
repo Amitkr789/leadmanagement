@@ -15,7 +15,7 @@
 <link href="{{ asset('assets/css/console.css') }}" rel="stylesheet">
 </head>
 
-<body data-active="@yield('active')" data-url-cashfree="{{ route('console.cashfree.edit') }}" data-url-dashboard="{{ route('console.dashboard') }}" data-url-company-create="{{ route('console.companies.create') }}" data-url-plans="{{ route('console.plans.index') }}" data-url-subscriptions="{{ route('console.subscriptions.index') }}" data-url-invoices="{{ route('console.invoices.index') }}" data-url-payments="{{ route('console.payments.edit') }}" data-url-companies="{{ route('console.companies.index') }}" data-url-trials="{{ route('console.trials.index') }}" data-url-directory="{{ route('console.directory.index') }}">
+<body data-active="@yield('active')" data-url-cashfree="{{ route('console.cashfree.edit') }}" data-url-dashboard="{{ route('console.dashboard') }}" data-url-company-create="{{ route('console.companies.create') }}" data-url-plans="{{ route('console.plans.index') }}" data-url-subscriptions="{{ route('console.subscriptions.index') }}" data-url-invoices="{{ route('console.invoices.index') }}" data-url-payments="{{ route('console.payments.edit') }}" data-url-companies="{{ route('console.companies.index') }}" data-url-trials="{{ route('console.trials.index') }}" data-url-directory="{{ route('console.directory.index') }}" data-url-tenants="{{ route('console.tenants.index') }}">
   
 <aside class="app-sidebar" aria-label="Main navigation">
   <a href="dashboard.html" class="brand">

@@ -8,11 +8,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Models\Concerns\HasFollowUps;
 
 class Lead extends Model
 {
     use BelongsToTenant;
-
+    use HasFollowUps;
+    
     public const LEAD_TYPES = ['hot', 'cold', 'warm', 'converted', 'dealer'];
 
     // tenant_id is NOT fillable on purpose: BelongsToTenant sets it from the logged-in user's company.

@@ -103,7 +103,14 @@
   const link = (href, text, cls) => `<a href="${esc(href)}" class="${cls || ""}" style="color:inherit">${esc(text)}</a>`;
   const COLS = {
     name: { label: "Name", icon: "person", sortv: r => r.name.toLowerCase() },
-    email: { label: "Email", icon: "envelope", sortv: r => (r.email || "").toLowerCase(), cell: r => r.email ? link("mailto:" + r.email, r.email) : DASH },
+ email: {
+        label: "Email",
+        icon: "envelope",
+        sortv: r => (r.email || "").toLowerCase(),
+        cell: r => r.email
+            ? `<span data-lf-mail="${esc(r.email)}" color="black">${esc(r.email)}</span>`
+            : DASH
+    },
     phone: { label: "Phone number", icon: "telephone", sortv: r => r.phone || "", cell: r => r.phone ? link("tel:" + r.phone, r.phone) : DASH },
     company: { label: "Company", icon: "building", sortv: r => (r.company ? r.company.name : "").toLowerCase(), cell: r => r.company ? `<span class="lh-co"><i class="bi bi-building"></i>${esc(r.company.name)}</span>` : DASH },
     whatsapp: { label: "WhatsApp", icon: "whatsapp", sortv: r => r.whatsapp || "", cell: r => { const u = D.waUrl(r.whatsapp); return u ? link(u, r.whatsapp, "lh-wa") : DASH; } },
@@ -303,10 +310,13 @@
         <div class="lh-dr-sub">${r.job_title ? `<span>${esc(r.job_title)}</span>` : ""}${r.company ? `<span><i class="bi bi-building me-1"></i>${esc(r.company.name)}</span>` : ""}${r.latest_lead_type ? D.pill(r.latest_lead_type) : ""}</div></div></div>`,
       quick: r => {
         const wa = D.waUrl(r.whatsapp || r.phone);
-        return `<a class="lh-q ${r.email ? "" : "off"}" href="${r.email ? "mailto:" + esc(r.email) : "#"}"><span class="ic"><i class="bi bi-envelope"></i></span>Email</a>
+        return `<a class="lh-q ${r.email ? "" : "off"}" href="#" data-lf-mail="${esc(r.email)}"><span class="ic"><i class="bi bi-envelope"></i></span>Email</a>
           <a class="lh-q ${r.phone ? "" : "off"}" href="${r.phone ? "tel:" + esc(r.phone) : "#"}"><span class="ic"><i class="bi bi-telephone"></i></span>Call</a>
           <a class="lh-q wa ${wa ? "" : "off"}" href="${wa ? esc(wa) : "#"}"><span class="ic"><i class="bi bi-whatsapp"></i></span>WhatsApp</a>
-          <button type="button" class="lh-q" data-dr-act="newLead"><span class="ic"><i class="bi bi-plus-lg"></i></span>Lead</button>`;
+          <button type="button" class="lh-q" data-dr-act="newLead"><span class="ic"><i class="bi bi-plus-lg"></i></span>Lead</button>
+        <button type="button" class="lh-q" data-lf-note="contact:${esc(r.id)}">
+  <span class="ic"><i class="bi bi-sticky"></i></span>Note
+</button>`;
       },
       panes: [
         { key: "about", label: "About", render: aboutPane },

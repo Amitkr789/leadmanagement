@@ -22,11 +22,6 @@ class CompanyConsole extends Model
         return $this->belongsTo(Tenant::class, 'tenant_id');
     }
 
-    public function branches(): HasMany
-    {
-        return $this->hasMany(Branch::class, 'company_console_id');
-    }
-
     public function users(): HasMany
     {
         return $this->hasMany(User::class, 'company_console_id');

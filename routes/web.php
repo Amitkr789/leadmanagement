@@ -1,5 +1,7 @@
 <?php
 use App\Http\Controllers\Console\AuthController as Console;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Console\CompanyController;
 use App\Http\Controllers\Console\PlanModuleController;
 
@@ -8,8 +10,10 @@ use App\Http\Controllers\Console\PlanModuleController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PagesController;
 use App\Http\Controllers\AuthController;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\LandingController;
+
+
+
 use App\Http\Controllers\LeadManageController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\InventoryManageController;
@@ -29,7 +33,12 @@ use App\Http\Controllers\DealRecordController;
 use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\SignInMethodsController;
 use App\Http\Controllers\SupportTicketController;
-
+use App\Http\Controllers\PlanBillingController;
+use App\Http\Controllers\IntegrationController;
+use App\Http\Controllers\ActivityController;
+use App\Http\Controllers\DashboardLayoutController;
+ 
+use App\Http\Middleware\EnsureModule;
 use App\Http\Controllers\Console\{
     DirectoryController,
     CashfreeSettingsController,
@@ -37,13 +46,43 @@ use App\Http\Controllers\Console\{
     PlanController,
     SubscriptionController,
     TrialController,
-    PaymentSettingsController
+    PaymentSettingsController,
+    TenantController            
 };
+/* ===============================================================
+Landing page
+===============================================================
+*/
+
+Route::get('/', [LandingController::class, 'index'])->name('landing');
+Route::post('/book-demo', [LandingController::class, 'demo'])->middleware('throttle:6,1')->name('landing.demo');
+
+
+
+
+
+
+
+
+
 /* ==========================================================================
    Guest routes (no auth required)
    ========================================================================== */
  // Guest-only (already logged-in admin yahan nahi aa sakta)
 // replace your guest group
+
+
+   Route::prefix('admin')->middleware(['auth:admin', 'super_admin'])->group(function () {
+    Route::get('plan', [PlanBillingController::class, 'index'])->name('workspace.plan');
+    Route::post('plan/{plan}/start', [PlanBillingController::class, 'start'])->whereNumber('plan')->name('workspace.plan.start');
+    Route::post('plan/order', [PlanBillingController::class, 'order'])->middleware('throttle:10,1')->name('workspace.plan.order');
+    Route::post('plan/verify', [PlanBillingController::class, 'verify'])->middleware('throttle:20,1')->name('workspace.plan.verify');
+    Route::post('plan/failed', [PlanBillingController::class, 'failed'])->middleware('throttle:20,1')->name('workspace.plan.failed');
+        Route::get('/integrations', [IntegrationController::class, 'index'])->name('integrations.index');
+
+});
+Route::post('razorpay/webhook', [PlanBillingController::class, 'webhook'])->name('razorpay.webhook');
+
 Route::middleware('guest:admin')->group(function () {
     Route::get('/admin/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/admin/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
@@ -59,6 +98,33 @@ Route::view('/workspace-inactive', 'pages.auth.workspace-inactive')->name('works
 
 // Login (Laravel Breeze / Auth::routes() handles these — add yours if custom)
     Route::prefix('admin')->middleware(['auth:admin'])->group(function () {
+
+
+
+Route::prefix('activities')->name('activities.')->group(function () {
+    Route::get('/',            [ActivityController::class, 'index'])->name('index');
+    Route::get('/context',     [ActivityController::class, 'context'])->name('context');
+    Route::post('/',           [ActivityController::class, 'store'])->name('store');
+    Route::patch('/{id}',      [ActivityController::class, 'update'])->name('update');
+    Route::post('/{id}/status',[ActivityController::class, 'status'])->name('status');
+    Route::delete('/{id}',     [ActivityController::class, 'destroy'])->name('destroy');
+});
+
+    Route::middleware([EnsureModule::class . ':integrations'])->prefix('integrations')->name('integrations.')->group(function () {
+        // reusable composer (any page)
+        Route::get('/mail/accounts', [IntegrationController::class, 'mailAccounts'])->name('mail.accounts');
+        Route::post('/mail/send', [IntegrationController::class, 'send'])->middleware('throttle:30,1')->name('mail.send');
+
+        // hub
+        Route::get('/data', [IntegrationController::class, 'data'])->name('data');
+        Route::post('/', [IntegrationController::class, 'store'])->middleware('throttle:15,1')->name('store');
+        Route::patch('/{id}', [IntegrationController::class, 'update'])->whereNumber('id')->middleware('throttle:15,1')->name('update');
+        Route::post('/{id}/test', [IntegrationController::class, 'test'])->whereNumber('id')->middleware('throttle:15,1')->name('test');
+        Route::post('/{id}/test-send', [IntegrationController::class, 'testSend'])->whereNumber('id')->middleware('throttle:10,1')->name('testSend');
+        Route::post('/{id}/default', [IntegrationController::class, 'makeDefault'])->whereNumber('id')->name('default');
+        Route::get('/{id}/emails', [IntegrationController::class, 'emails'])->whereNumber('id')->name('emails');
+        Route::delete('/{id}', [IntegrationController::class, 'destroy'])->whereNumber('id')->name('destroy');
+    });
 
 Route::get('/onboarding', [WorkspaceController::class, 'show'])->middleware('super_admin')->name('workspace.onboarding');
 Route::post('/onboarding', [WorkspaceController::class, 'update'])->middleware('super_admin')->name('workspace.onboarding.save');
@@ -155,7 +221,18 @@ Route::patch('/leads/{id}', [LeadManageController::class, 'patch'])->name('leads
 
 // full lead page — opens when a lead's name is clicked anywhere (contents come later)
 Route::get('/leads/{id}/view', [LeadManageController::class, 'view'])->whereNumber('id')->name('leads.profile');
+Route::get('/leads/{id}/emails',            [LeadManageController::class, 'leadEmails'])->name('leads.emails');
+Route::get('/leads/{id}/emails/{emailId}',  [LeadManageController::class, 'leadEmail'])->name('leads.emails.show');
 
+
+Route::prefix('dashboard/layouts')->name('dashboard.layouts.')->group(function () {
+    Route::get('/', [DashboardLayoutController::class, 'index'])->name('index');
+    Route::post('/', [DashboardLayoutController::class, 'store'])->middleware([EnsureModule::class . ':dashboards', 'throttle:30,1'])->name('store');
+    Route::patch('/{id}', [DashboardLayoutController::class, 'update'])->whereNumber('id')->middleware('throttle:120,1')->name('update');
+    Route::post('/{id}/default', [DashboardLayoutController::class, 'makeDefault'])->whereNumber('id')->middleware('throttle:30,1')->name('default');
+    Route::post('/{id}/reset', [DashboardLayoutController::class, 'reset'])->whereNumber('id')->middleware('throttle:30,1')->name('reset');
+    Route::delete('/{id}', [DashboardLayoutController::class, 'destroy'])->whereNumber('id')->middleware([EnsureModule::class . ':dashboards', 'throttle:30,1'])->name('destroy');
+});
 
 // notification centre — read / unread  (put these ABOVE the  /leads/{id}  routes if you hit a 404)
 Route::post('/leads/reminders/read-all', [LeadManageController::class, 'markAllRemindersRead'])->name('leads.reminders.readAll');
@@ -257,6 +334,8 @@ Route::prefix('admin')->middleware(['auth:admin'])->group(function () {
 
 Route::post('knowledge-base/regenerate-catalog', [App\Http\Controllers\KnowledgeBaseController::class, 'regenerateCatalogOverview'])
     ->name('kb.regenerateCatalog');
+Route::get('admin/tasks/lookup',            [TaskController::class, 'lookup'])->name('tasks.lookup');    // record picker of the task window
+Route::get('admin/tasks/for/{type}/{id}',   [TaskController::class, 'forRecord'])->name('tasks.for');    // tasks of a deal / lead / contact / company
 
 Route::get('tasks', [TaskController::class, 'index'])->name('tasks.index');
 Route::get('tasks/data', [TaskController::class, 'data'])->name('tasks.data');
@@ -443,6 +522,9 @@ Route::prefix(config('console.path'))->name('console.')->middleware('console.gat
     Route::post('login', [Console::class, 'login'])->middleware('throttle:10,1')->name('login.store');
     Route::get('two-factor', [Console::class, 'showTwoFactor'])->name('2fa');
     Route::post('two-factor', [Console::class, 'verifyTwoFactor'])->middleware('throttle:10,1')->name('2fa.verify');
+
+
+
 Route::get('modules', [PlanModuleController::class, 'index'])->name('modules.index');
 Route::post('modules', [PlanModuleController::class, 'store'])->name('modules.store');
 Route::put('modules/{module}', [PlanModuleController::class, 'update'])->name('modules.update');
@@ -457,6 +539,10 @@ Route::delete('plan-modules/{module}', [PlanModuleController::class, 'destroy'])
 
 Route::delete('/plans/{plan}', [PlanController::class, 'destroy'])
     ->name('plans.destroy');
+
+
+    Route::patch('modules/{module}/availability', [PlanModuleController::class, 'availability'])->name('modules.availability');
+Route::post('modules/bulk-availability', [PlanModuleController::class, 'bulkAvailability'])->name('modules.bulkAvailability');
         Route::get('companies', [CompanyController::class, 'index'])->name('companies.index');
         Route::get('trials', [TrialController::class, 'index'])->name('trials.index');
         Route::get('directory', [DirectoryController::class, 'index'])->name('directory.index');
@@ -484,7 +570,14 @@ Route::delete('/plans/{plan}', [PlanController::class, 'destroy'])
 
         Route::post('modules/starter-pack', [PlanModuleController::class, 'starterPack'])->name('modules.starter');
       Route::post('modules/bulk-delete', [PlanModuleController::class, 'bulkDestroy'])->name('modules.bulk');
-
+      Route::get('tenants', [TenantController::class, 'index'])->name('tenants.index');
+Route::post('tenants/bulk', [TenantController::class, 'bulk'])->name('tenants.bulk');
+Route::get('tenants/{tenant}', [TenantController::class, 'show'])->name('tenants.show');
+Route::put('tenants/{tenant}', [TenantController::class, 'update'])->name('tenants.update');
+Route::delete('tenants/{tenant}', [TenantController::class, 'destroy'])->name('tenants.destroy');
+Route::post('tenants/{tenant}/delete', [TenantController::class, 'destroy'])->name('tenants.destroy.post');
+Route::post('tenants/{tenant}/extend', [TenantController::class, 'extend'])->name('tenants.extend');
+Route::post('tenants/{tenant}/status', [TenantController::class, 'setStatus'])->name('tenants.status');
         Route::post('logout', [Console::class, 'logout'])->name('logout');
         Route::get('settings/cashfree', [\App\Http\Controllers\Console\CashfreeSettingsController::class, 'edit'])->name('cashfree.edit');
 Route::post('settings/cashfree', [\App\Http\Controllers\Console\CashfreeSettingsController::class, 'update'])->name('cashfree.update');

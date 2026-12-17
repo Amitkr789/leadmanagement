@@ -1,29 +1,47 @@
 <?php
+
 namespace App\Http\Controllers\Console;
 
 use App\Http\Controllers\Controller;
-use App\Models\{Company, CompanyActivity};
+use App\Models\{Admin, PlanPayment, Tenant};
 use Illuminate\Http\Request;
 
-/** Trials & Onboarding: every company that started on a free trial and has not converted yet. */
+/**
+ * Free plan & onboarding. There are no trials any more: this lists the companies that are on a free plan,
+ * how far their setup is, and gives a shortcut to upgrade them.
+ */
 class TrialController extends Controller
 {
     public function index(Request $r)
     {
-        $base = Company::whereNotNull('trial_ends_at')->whereNull('subscription_ends_at');
-        $filter = in_array($r->query('filter'), ['soon', 'expired'], true) ? $r->query('filter') : 'all';
-        $q = (clone $base)->with('planDetail')->withCount(['users', 'branches'])->orderBy('trial_ends_at');
-        if ($filter === 'soon') $q->where('status', 'trial')->whereBetween('trial_ends_at', [now(), now()->addDays(3)]);
-        if ($filter === 'expired') $q->where('status', 'expired');
+        $filter = in_array($r->query('filter'), ['new', 'suspended'], true) ? $r->query('filter') : 'all';
+
+        $base = Tenant::query()->whereHas('plan', fn ($p) => $p->where('is_free', true));
+
+        $apply = function ($q, string $f) {
+            match ($f) {
+                'new'       => $q->where('created_at', '>=', now()->subDays(7)),
+                'suspended' => $q->whereIn('status', ['pending', 'suspended']),
+                default     => null,
+            };
+        };
+        $count = fn (string $f) => tap(clone $base, fn ($b) => $apply($b, $f))->count();
+
+        $q = (clone $base)->with(['plan', 'companyConsole'])->withCount('admins')->latest('id');
+        if ($s = trim((string) $r->query('q'))) {
+            $q->where(fn ($w) => $w->where('name', 'like', "%{$s}%")
+                ->orWhereHas('admins', fn ($a) => $a->where('email', 'like', "%{$s}%")->orWhere('name', 'like', "%{$s}%")));
+        }
+        $apply($q, $filter);
+
+        $companies = $q->paginate(9)->withQueryString();
+        $owners = Admin::whereIn('tenant_id', $companies->pluck('id'))->orderBy('id')->get(['id', 'tenant_id', 'name', 'email'])
+            ->unique('tenant_id')->keyBy('tenant_id');
 
         return view('superadminconsole.pages.console.trials.index', [
-            'trials' => $q->paginate(9)->withQueryString(), 'filter' => $filter,
-            'stats' => [
-                'trial' => (clone $base)->where('status', 'trial')->count(),
-                'soon' => (clone $base)->where('status', 'trial')->whereBetween('trial_ends_at', [now(), now()->addDays(3)])->count(),
-                'expired' => (clone $base)->where('status', 'expired')->count(),
-                'converted' => CompanyActivity::where('type', 'upgraded')->where('message', 'like', 'Upgraded from%')->where('created_at', '>=', now()->startOfMonth())->count(),
-            ],
+            'companies' => $companies, 'owners' => $owners, 'filter' => $filter, 'search' => (string) $r->query('q'),
+            'counts' => ['all' => $count('all'), 'new' => $count('new'), 'suspended' => $count('suspended')],
+            'paidThisMonth' => PlanPayment::where('status', 'paid')->where('paid_at', '>=', now()->startOfMonth())->distinct()->count('tenant_id'),
         ]);
     }
 }

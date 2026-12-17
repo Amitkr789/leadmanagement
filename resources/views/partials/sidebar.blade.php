@@ -14,17 +14,21 @@
     $sbInitials = strtoupper(collect(explode(' ', trim($sbUser->name)))->filter()->map(fn ($w) => mb_substr($w, 0, 1))->take(2)->join(''));
     $sbRole     = \Illuminate\Support\Str::headline((string) $sbUser->role);
 
-     $acEmail   = (string) ($sbUser->email ?? '');
+    $acEmail   = (string) ($sbUser->email ?? '');
     $acSupport = config('app.support_email');
     $acDocs    = config('app.help_url');
     $acOnProf  = request()->routeIs('admin.profile');
+
     // Workspace (tenant) shown in the header. Never lets a missing table/relation break the page.
+    // $sbTenant is kept for the plan gating and the plan card below.
+    $sbTenant = null;
     $ws = null;
     try {
         $tid = $sbUser->tenant_id ?? null;
         if ($tid && class_exists(\App\Models\Tenant::class)) {
             $t = \App\Models\Tenant::with('plan')->find($tid);
             if ($t) {
+                $sbTenant = $t;
                 $status = (string) $t->status;
                 $days   = $t->trial_ends_at ? (int) round(now()->startOfDay()->diffInDays($t->trial_ends_at->copy()->startOfDay(), false)) : null;
                 $tone   = 'ok';
@@ -43,44 +47,61 @@
     } catch (\Throwable $e) { $ws = null; }
     $wsInitial = $ws ? mb_strtoupper(mb_substr(trim($ws['name']), 0, 1)) : '';
 
-    // key = stable id used for pins / badges.  exact = highlight only on this exact path.
-    // super = visible to super admins only.  kw = extra words the sidebar search understands.
+    // The company's plan decides which pages show. An admin with no company is never restricted here
+    // (the EnsureModuleAccess middleware is what really protects the URLs).
+    $sbGate = $sbTenant !== null && method_exists($sbTenant, 'enabledModules');
+    $sbMods = $sbGate ? $sbTenant->enabledModules() : [];
+
+    // key    = stable id used for pins / badges.        exact = highlight only on this exact path.
+    // module = module key the plan must contain (no key = always shown).   super = super admins only.
+    // kw     = extra words the sidebar search understands.
     $sbGroups = [
         ['key' => 'home', 'label' => 'Home', 'plain' => true, 'items' => [
             ['key' => 'dashboard', 'label' => 'Dashboard', 'icon' => 'grid-1x2', 'href' => url('admin'), 'exact' => true, 'kw' => 'home overview stats'],
         ]],
         ['key' => 'crm', 'label' => 'CRM', 'items' => [
-            ['key' => 'leads',     'label' => 'Leads',      'icon' => 'person-lines-fill', 'href' => url('admin/leads'),      'kw' => 'pipeline prospects enquiries'],
-            ['key' => 'deals',     'label' => 'Deals',      'icon' => 'briefcase',         'href' => url('admin/deals'),      'kw' => 'opportunities sales'],
-            ['key' => 'contacts',  'label' => 'Contacts',   'icon' => 'people',            'href' => url('admin/contacts'),   'kw' => 'people customers clients'],
-            ['key' => 'companies', 'label' => 'Companies',  'icon' => 'building',          'href' => url('admin/companies'),  'kw' => 'organisations accounts gst'],
-
-            ['key' => 'tickets', 'label' => 'Support tickets',  'icon' => 'life-preserver',          'href' => url('admin/tickets'),  'kw' => 'stock products vehicles', 'super' => true],
-
-
+            ['key' => 'leads',     'label' => 'Leads',     'icon' => 'person-lines-fill', 'href' => url('admin/leads'),     'module' => 'leads',     'kw' => 'pipeline prospects enquiries'],
+            ['key' => 'deals',     'label' => 'Deals',     'icon' => 'briefcase',         'href' => url('admin/deals'),     'module' => 'deals',     'kw' => 'opportunities sales'],
+            ['key' => 'contacts',  'label' => 'Contacts',  'icon' => 'people',            'href' => url('admin/contacts'),  'module' => 'contacts',  'kw' => 'people customers clients'],
+            ['key' => 'companies', 'label' => 'Companies', 'icon' => 'building',          'href' => url('admin/companies'), 'module' => 'companies', 'kw' => 'organisations accounts gst'],
+            ['key' => 'tickets',   'label' => 'Support tickets', 'icon' => 'life-preserver', 'href' => url('admin/tickets'), 'module' => 'support_tickets', 'kw' => 'helpdesk complaints issues support', 'super' => true],
         ]],
         ['key' => 'work', 'label' => 'Productivity', 'items' => [
-            ['key' => 'chat',      'label' => 'Chat Room', 'icon' => 'chat-dots',    'href' => url('admin/chat'),      'kw' => 'whatsapp inbox messages'],
-            ['key' => 'reminders', 'label' => 'Reminders', 'icon' => 'bell',         'href' => url('admin/reminders'), 'kw' => 'alarms follow up'],
-            ['key' => 'tasks',     'label' => 'Tasks',     'icon' => 'check2-square', 'href' => url('admin/tasks'),    'kw' => 'todo to-do work'],
-            
+            ['key' => 'chat',      'label' => 'Chat Room', 'icon' => 'chat-dots',     'href' => url('admin/chat'),      'module' => 'chat',  'kw' => 'whatsapp inbox messages'],
+            ['key' => 'reminders', 'label' => 'Reminders', 'icon' => 'bell',          'href' => url('admin/reminders'), 'module' => 'tasks', 'kw' => 'alarms follow up'],
+            ['key' => 'tasks',     'label' => 'Tasks',     'icon' => 'check2-square', 'href' => url('admin/tasks'),     'module' => 'tasks', 'kw' => 'todo to-do work'],
+            [
+    'key' => 'integrations',
+    'label' => 'Integrations',
+    'icon' => 'plug',
+    'href' => url('admin/integrations'),
+    'kw' => 'gmail yahoo outlook email smtp connect apps mailbox',
+    'super' => true,
+],
         ]],
         ['key' => 'ai', 'label' => 'Manage AI', 'super' => true, 'items' => [
-            ['key' => 'kb',      'label' => 'Knowledge Base', 'icon' => 'journal-text', 'href' => url('admin/knowledge-base'),   'kw' => 'documents training answers'],
-            ['key' => 'aiset',   'label' => 'AI settings',    'icon' => 'sliders',      'href' => url('admin/chatbot-settings'), 'kw' => 'chatbot bot prompt'],
+            ['key' => 'kb',    'label' => 'Knowledge Base', 'icon' => 'journal-text', 'href' => url('admin/knowledge-base'),   'module' => 'knowledge_base', 'kw' => 'documents training answers'],
+            ['key' => 'aiset', 'label' => 'AI settings',    'icon' => 'sliders',      'href' => url('admin/chatbot-settings'), 'module' => 'ai_chatbot',     'kw' => 'chatbot bot prompt'],
+        ]],
+        ['key' => 'account', 'label' => 'Account', 'super' => true, 'items' => [
+            ['key' => 'plan', 'label' => 'Plan & billing', 'icon' => 'credit-card-2-front', 'href' => url('admin/plan'), 'kw' => 'subscription upgrade renew pay razorpay invoice'],
         ]],
     ];
 
-    // Drop what this user may not see.
+    // Drop what this user may not see: super-admin-only pages and modules the plan does not include.
     $sbGroups = collect($sbGroups)
         ->filter(fn ($g) => !($g['super'] ?? false) || $sbSuper)
-        ->map(function ($g) use ($sbSuper) {
-            $g['items'] = collect($g['items'])->filter(fn ($i) => !($i['super'] ?? false) || $sbSuper)->values()->all();
+        ->map(function ($g) use ($sbSuper, $sbGate, $sbMods) {
+            $g['items'] = collect($g['items'])
+                ->filter(fn ($i) => !($i['super'] ?? false) || $sbSuper)
+                ->filter(fn ($i) => empty($i['module']) || !$sbGate || in_array($i['module'], $sbMods, true))
+                ->values()->all();
             return $g;
         })
         ->filter(fn ($g) => count($g['items']))
         ->values()->all();
 @endphp
+
 
 <script>
   /* Apply the saved "icon rail" state before first paint so the page never jumps. */
@@ -498,7 +519,7 @@ body.sb-rail .sb-brand .sb-logo-icon { display: block; }
 
       /* ---------- notification bell + panel ---------- */
       .icon-btn { position: relative; }
-      .notif-badge { position: absolute; top: 1px; right: 1px; min-width: 17px; height: 17px; padding: 0 5px; background: var(--danger); color: #fff; border-radius: 20px; font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center; line-height: 1; border: 2px solid #fff; box-sizing: content-box; }
+      .notif-badge { position: absolute; top: 1px; right: 1px; min-width: 1px; height: 17px; padding: 0 5px; background: var(--danger); color: #fff; border-radius: 20px; font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center; line-height: 1; border: 2px solid #fff; box-sizing: content-box; }
       .notif-badge[hidden] { display: none !important; }
       .nc-panel { width: 420px; max-width: calc(100vw - 16px); padding: 0; border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 20px 50px rgba(20, 24, 60, .2); overflow: hidden; }
       .nc-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px 8px; }
@@ -580,7 +601,7 @@ body.sb-rail .sb-brand .sb-logo-icon { display: block; }
       /* ---------- "Reminder due" popup ---------- */
       .lf-alarm .modal-dialog { max-width: 480px; }
       .lf-alarm .modal-content { border: 0; border-radius: 20px; overflow: hidden; box-shadow: 0 24px 70px rgba(20, 24, 60, .35); }
-      .lf-alarm-head { display: flex; align-items: center; gap: 12px; padding: 16px 16px 14px 20px; background: linear-gradient(135deg, var(--primary), #818CF8); color: #fff; }
+      .lf-alarm-head { display: flex; align-items: center; gap: 12px; padding: 16px 16px 14px 20px; background: linear-gradient(135deg, var(--primary), var(--primary-light)); color: #fff; }
       .lf-alarm-head .ring { width: 42px; height: 42px; border-radius: 50%; background: rgba(255, 255, 255, .2); display: inline-flex; align-items: center; justify-content: center; font-size: 19px; animation: lfRing 1.6s ease-in-out infinite; transform-origin: 50% 12%; }
       .lf-alarm-head .ttl { flex: 1; min-width: 0; }
       .lf-alarm-head h5 { margin: 0; font-size: 17px; font-weight: 800; }

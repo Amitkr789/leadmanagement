@@ -1,4 +1,4 @@
-/* Modules page (jQuery): create, edit, switch on/off, delete, bulk delete, starter pack, search and filter. */
+/* Modules page (jQuery): create, edit, availability, integration fields, delete, bulk actions, search and filter. */
 $(function () {
   var $m = $('#moduleModal'); if (!$m.length) return;
   var $f = $('#moduleForm'), modal = new bootstrap.Modal($m[0]), editing = false, filter = 'all';
@@ -21,13 +21,18 @@ $(function () {
   /* ---------- Search + filter (client side) ---------- */
   function applyFilter() {
     var q = $.trim($('#moduleSearch').val()).toLowerCase(), shown = 0;
-    var counts = { all: 0, inactive: 0 };
+    var counts = { all: 0, integration: 0, soon: 0, beta: 0, inactive: 0 };
 
     $('.js-mod-row').each(function () {
-      var $r = $(this), off = +$r.data('active') === 0;
-      counts.all++; if (off) counts.inactive++;
+      var $r = $(this), st = $r.data('status'), off = +$r.data('active') === 0, isInt = +$r.data('int') === 1;
+      counts.all++;
+      if (isInt) counts.integration++;
+      if (st === 'coming_soon') counts.soon++;
+      if (st === 'beta') counts.beta++;
+      if (off) counts.inactive++;
 
-      var okFilter = filter === 'all' || (filter === 'inactive' && off);
+      var okFilter = filter === 'all' || (filter === 'integration' && isInt) || (filter === 'soon' && st === 'coming_soon')
+        || (filter === 'beta' && st === 'beta') || (filter === 'inactive' && off);
       var okSearch = !q || String($r.data('search')).indexOf(q) > -1;
       var show = okFilter && okSearch;
       $r.toggleClass('d-none', !show); if (show) shown++;
@@ -71,6 +76,22 @@ $(function () {
       .always(function () { $btn.prop('disabled', false); });
   });
 
+  /* ---------- Availability (Live / Beta / Coming soon) ---------- */
+  $(document).on('click', '.js-bulk-avail', function () {
+    var ids = checked(), $b = $(this);
+    if (!ids.length) return;
+    send('POST', $b.data('url'), { ids: ids, status: $b.data('status') })
+      .done(function (r) { $('.js-mod-check').prop('checked', false); setList(r.list); MP.toast('success', r.message); })
+      .fail(function (x) { MP.toast('danger', errMsg(x, 'Unable to update availability.')); });
+  });
+  $(document).on('click', '.js-mod-avail', function () {
+    var $b = $(this);
+    if ($b.hasClass('active')) return;
+    send('PATCH', $b.data('url'), { status: $b.data('status') })
+      .done(function (r) { setList(r.list); MP.toast('success', r.message); })
+      .fail(function (x) { MP.toast('danger', errMsg(x, 'Unable to update availability.')); });
+  });
+
   /* ---------- CRM starter pack ---------- */
   $(document).on('click', '.js-mod-starter', function () {
     var $btn = $(this).prop('disabled', true);
@@ -80,12 +101,20 @@ $(function () {
       .always(function () { $btn.prop('disabled', false); });
   });
 
-  /* ---------- Icon picker ---------- */
+  /* ---------- Icon picker + brand tile preview ---------- */
+  function previewBrand() {
+    var icon = $.trim($f.find('[name=icon]').val()) || 'bi-puzzle';
+    $('#mmBrand').css({ background: $f.find('[name=brand_bg]').val(), color: $f.find('[name=brand_fg]').val() }).find('i').attr('class', 'bi ' + icon);
+  }
   function previewIcon(icon) {
     icon = $.trim(icon) || 'bi-puzzle';
     $f.find('.mm-icon-preview i').attr('class', 'bi ' + icon);
     $f.find('.pf-icon-btn').each(function () { $(this).toggleClass('active', $(this).data('icon') === icon); });
+    previewBrand();
   }
+  function syncInt() { $('#mmInt').toggleClass('d-none', !$f.find('[name=is_integration][type=checkbox]').prop('checked')); previewBrand(); }
+  $f.on('change', '[name=is_integration][type=checkbox]', syncInt);
+  $f.on('input change', '[name=brand_bg], [name=brand_fg]', previewBrand);
   $f.on('click', '.pf-icon-btn', function () { $f.find('[name=icon]').val($(this).data('icon')); previewIcon($(this).data('icon')); });
   $f.on('input', '[name=icon]', function () { previewIcon($(this).val()); });
   $f.on('input', '.pf-icon-search', function () {
@@ -101,7 +130,7 @@ $(function () {
     $f.find('.pf-icon-none').toggleClass('d-none', any);
   });
   $f.on('keydown', '.pf-icon-search', function (e) { if (e.key === 'Enter') e.preventDefault(); });
-  $f.on('input', '.is-invalid', function () { $(this).removeClass('is-invalid'); });
+  $f.on('input change', '.is-invalid', function () { $(this).removeClass('is-invalid'); });
 
   /* ---------- Open (create / edit) ---------- */
   $(document).on('click', '.js-mod-open', function () {
@@ -119,9 +148,16 @@ $(function () {
       $f.find('[name=description]').val(mod.description || '');
       $f.find('[name=icon]').val(mod.icon);
       $f.find('[name=is_active][type=checkbox]').prop('checked', !!mod.is_active);
+      $f.find('[name=status]').prop('checked', false).filter('[value="' + (mod.status || 'live') + '"]').prop('checked', true);
+      $f.find('[name=is_integration][type=checkbox]').prop('checked', !!mod.is_integration);
+      $f.find('[name=integration_category]').val(mod.integration_category || 'other');
+      $f.find('[name=integration_provider]').val(mod.integration_provider || '');
+      if (mod.brand_bg) $f.find('[name=brand_bg]').val(mod.brand_bg);
+      if (mod.brand_fg) $f.find('[name=brand_fg]').val(mod.brand_fg);
       $f.find('.js-mm-key').text(mod.key);
     }
     previewIcon($f.find('[name=icon]').val());
+    syncInt();
     modal.show();
   });
   $m.on('shown.bs.modal', function () { $f.find('[name=label]').trigger('focus'); });

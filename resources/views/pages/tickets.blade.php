@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'Support tickets | LeadFrost')
+@section('title', 'Support tickets | Dalal Adda')
 
 @section('content')
 
@@ -207,20 +207,13 @@
   .tp-msg.note .tp-mh .tag { background: #F6E3A6; color: #7A5A00; }
   .tp-msg.reply .tp-mh .tag { background: var(--primary); color: #fff; }
   .tp-mh .at { margin-left: auto; }
-  .tp-mb { font-size: 13.5px; margin-top: 6px; white-space: pre-wrap; word-break: break-word; }
+  .tp-mb { font-size: 13.5px; margin-top: 6px; word-break: break-word; line-height: 1.5; }
+  .tp-mb ul { margin: 4px 0; padding-left: 20px; }
+  .tp-mb a { color: var(--primary); }
   .tp-mf { font-size: 12px; color: var(--text-muted); margin-top: 8px; }
   .tp-sys { display: flex; align-items: center; gap: 8px; justify-content: center; font-size: 12px; color: var(--text-muted); margin: 4px 0 14px; text-align: center; }
   .tp-sys::before, .tp-sys::after { content: ""; flex: 1; height: 1px; background: #E6E8F2; max-width: 60px; }
   .tp-sys span.at { opacity: .75; }
-  .tp-compose { flex-shrink: 0; background: #fff; border-top: 1px solid var(--border); padding: 12px 22px 14px; }
-  .tp-ctabs { display: inline-flex; background: #F3F4FA; border-radius: 10px; padding: 3px; gap: 2px; margin-bottom: 10px; }
-  .tp-ctabs button { border: 0; background: transparent; padding: 5px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 700; color: var(--text-muted); display: inline-flex; gap: 6px; align-items: center; }
-  .tp-ctabs button.on { background: #fff; color: var(--primary); box-shadow: var(--shadow-sm); }
-  .tp-ctabs button.on.note { color: #7A5A00; }
-  .tp-compose textarea.note { background: #FFFBEE; border-color: #F6E3A6; }
-  .tp-cfoot { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
-  .tp-cfoot .hint { font-size: 12px; color: var(--text-muted); }
-  .tp-cfoot .sp { flex: 1; }
 
   /* details */
   .tp-prop { display: grid; grid-template-columns: 130px 1fr; gap: 10px; align-items: center; padding: 3px 12px 3px 16px; min-height: 46px; }
@@ -251,6 +244,73 @@
   .tp-person .grow { min-width: 0; flex: 1; }
   .tp-none { padding: 24px 18px; text-align: center; color: var(--text-muted); font-size: 13px; }
 
+
+  /* ---- launcher bar at the top of the conversation ---- */
+  .tp-actbar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .tp-actbtn { display: flex; align-items: center; gap: 11px; text-align: left; border: 1px solid var(--border); background: #fff; border-radius: 13px; padding: 11px 13px; transition: all .12s; }
+  .tp-actbtn:hover { border-color: var(--primary); box-shadow: 0 4px 14px rgba(var(--primary-rgb), .14); transform: translateY(-1px); }
+  .tp-actbtn > i { width: 36px; height: 36px; border-radius: 10px; background: var(--primary-50); color: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+  .tp-actbtn.note > i { background: var(--gold-bg); color: var(--gold); }
+  .tp-actbtn.note:hover { border-color: #E0B83A; box-shadow: 0 4px 14px rgba(224, 184, 58, .2); }
+  .tp-actbtn b { display: block; font-size: 13.5px; }
+  .tp-actbtn small { display: block; font-size: 11.5px; color: var(--text-muted); line-height: 1.3; }
+
+  /* ---- floating composer window (drag it anywhere) ---- */
+  .tp-win { --wc: var(--primary); position: fixed; z-index: 40; width: 470px; min-width: 340px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); background: #fff; border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 18px 50px rgba(20, 24, 48, .28), 0 2px 8px rgba(20, 24, 48, .12); display: flex; flex-direction: column; overflow: hidden; resize: both; }
+  .tp-win.is-note { --wc: #E0B83A; }
+  .tp-win[hidden] { display: none; }
+  .tp-win.big { width: 760px; }
+  .tp-win.dragging { box-shadow: 0 28px 70px rgba(20, 24, 48, .36); user-select: none; }
+  .tp-win.min { resize: none; height: auto !important; min-height: 0; }
+  .tp-win.min .tp-win-body { display: none; }
+  .tp-win.min .tp-win-modes button:not(.on) { display: none; }
+  .tp-win-h { display: flex; align-items: center; gap: 6px; padding: 7px 8px; border-bottom: 1px solid var(--border); border-top: 3px solid var(--wc); background: linear-gradient(180deg, #fff, #F8F9FD); cursor: grab; touch-action: none; user-select: none; flex: none; }
+  .tp-win.dragging .tp-win-h { cursor: grabbing; }
+  .tp-win-h .sp { flex: 1; display: flex; align-items: center; justify-content: center; color: #C0C4D6; align-self: stretch; }
+  .tp-win-ic { width: 30px; height: 30px; border: 0; background: transparent; border-radius: 8px; color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+  .tp-win-ic:hover { background: var(--primary-50); color: var(--primary); }
+  .tp-win-modes { display: inline-flex; background: #EBEDF6; border-radius: 9px; padding: 2px; gap: 2px; }
+  .tp-win-modes button { border: 0; background: transparent; font-size: 12.5px; font-weight: 700; padding: 5px 11px; border-radius: 7px; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px; }
+  .tp-win-modes button.on { background: #fff; color: var(--primary); box-shadow: var(--shadow-sm); }
+  .tp-win.is-note .tp-win-modes button.on { color: #7A5A00; }
+  .tp-win-body { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; }
+  .tp-win-for { display: flex; align-items: center; gap: 10px; padding: 9px 16px; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .tp-win-for .lbl { color: var(--text-muted); font-weight: 600; }
+  .tp-for-chip { display: inline-flex; align-items: center; gap: 8px; background: #EEF0F7; border-radius: 999px; padding: 3px 11px 3px 4px; font-weight: 600; min-width: 0; max-width: 100%; }
+  .tp-for-chip > i { margin-left: 7px; color: var(--text-muted); }
+  .tp-for-chip .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tp-for-chip .co { color: var(--text-muted); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tp-win-quick { display: flex; gap: 6px; padding: 9px 16px 0; overflow-x: auto; scrollbar-width: none; flex: none; }
+  .tp-win-quick::-webkit-scrollbar { display: none; }
+  .tp-win-quick button { border: 1px dashed #C9CDDD; background: #fff; border-radius: 999px; padding: 3px 11px; font-size: 12px; font-weight: 600; color: var(--text-muted); white-space: nowrap; }
+  .tp-win-quick button:hover { border-color: var(--wc); color: var(--text); background: #FAFBFF; }
+  .tp-win-ed { padding: 4px 16px 0; flex: 1; display: flex; flex-direction: column; min-height: 130px; }
+  .tp-win-ed textarea { flex: 1; min-height: 110px; border: 0; outline: 0; resize: none; font-size: 14px; padding: 10px 0; background: transparent; width: 100%; line-height: 1.5; }
+  .tp-win.is-note .tp-win-ed { background: #FFFDF5; margin: 0; padding: 4px 16px 0; }
+  .tp-win-tools { display: flex; align-items: center; gap: 2px; padding: 8px 0; border-top: 1px solid #F0F1F6; }
+  .tp-win-tools button { width: 30px; height: 30px; border: 0; background: transparent; border-radius: 7px; color: var(--text-muted); }
+  .tp-win-tools button:hover { background: var(--primary-50); color: var(--primary); }
+  .tp-win-tools .cnt { margin-left: auto; font-size: 11.5px; color: var(--text-muted); }
+  .tp-win-tools .cnt.warn { color: var(--danger); font-weight: 700; }
+  .tp-win-sec { padding: 12px 16px; border-top: 1px solid var(--border); font-size: 13px; }
+  .tp-win-lbl { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 7px; }
+  .tp-win-seg { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tp-win-seg button { border: 1.5px solid var(--border); background: #FBFBFE; border-radius: 999px; padding: 5px 12px; font-size: 12.5px; font-weight: 700; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px; transition: all .12s; }
+  .tp-win-seg button:hover:not(:disabled) { border-color: var(--primary-light); color: var(--text); }
+  .tp-win-seg button.on { border-color: var(--primary); background: var(--primary-50); color: var(--primary); }
+  .tp-win-seg button.on.st-waiting, .tp-win-seg button.on.st-resolved, .tp-win-seg button.on.st-in_progress { border-color: var(--c); background: var(--bg); color: var(--c); }
+  .tp-win-seg button:disabled { opacity: .4; cursor: not-allowed; }
+  .tp-win.is-note .only-reply { display: none !important; }
+  .tp-win-foot { display: flex; align-items: center; gap: 10px; padding: 11px 16px; border-top: 1px solid var(--border); background: #FBFBFE; margin-top: auto; flex: none; }
+  .tp-win-msg { font-size: 12.5px; color: var(--danger); font-weight: 600; flex: 1; min-width: 0; }
+  @media (max-width: 767.98px) {
+    .tp-win { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: 100% !important; max-width: none; min-width: 0; border-radius: 16px 16px 0 0; resize: none; max-height: 88vh; }
+    .tp-win-h { cursor: default; }
+    .tp-win [data-win="big"] { display: none; }
+    .tp-actbar { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) { .tp-actbtn { transition: none; } }
+
   .avatar-stack { display: flex; align-items: center; }
 
   @media (max-width: 991.98px) { .tp-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -263,7 +323,7 @@
     .tp-search { flex: 1 1 100%; }
     .tp-col { flex-basis: 84vw; width: 84vw; }
     .tp-prop { grid-template-columns: 1fr; gap: 0; padding-top: 8px; padding-bottom: 8px; }
-    .tp-dr-top, .tp-dr-body, .tp-compose { padding-left: 16px; padding-right: 16px; }
+    .tp-dr-top, .tp-dr-body { padding-left: 16px; padding-right: 16px; }
     .tp-dr-tabs { margin: 0 -16px; padding: 0 16px; }
   }
   @media (prefers-reduced-motion: reduce) { .tp-pop, .tp-skel td > span { animation: none; } }
@@ -342,17 +402,39 @@
       <div class="tp-dr-tabs" id="tpDrTabs"></div>
     </div>
     <div class="tp-dr-body" id="tpDrBody"></div>
-    <div class="tp-compose" id="tpCompose">
-      <div class="tp-ctabs" id="tpCTabs">
-        <button type="button" class="on" data-cm="reply"><i class="bi bi-reply"></i>Reply</button>
-        <button type="button" data-cm="note"><i class="bi bi-lock"></i>Internal note</button>
+  </div>
+
+  <!-- Floating, draggable composer (Reply / Internal note): drag it anywhere, resize it, minimise it -->
+  <div class="tp-win is-reply" id="tpWin" role="dialog" aria-label="Reply to customer" hidden>
+    <div class="tp-win-h" id="tpWinHandle" tabindex="0" title="Drag to move · double-click to reset · Alt + arrow keys also move it">
+      <button type="button" class="tp-win-ic" data-win="min" title="Minimise" aria-label="Minimise"><i class="bi bi-chevron-down"></i></button>
+      <div class="tp-win-modes" id="tpWinModes" role="tablist">
+        <button type="button" role="tab" data-mode="reply" class="on"><i class="bi bi-reply"></i>Reply</button>
+        <button type="button" role="tab" data-mode="note"><i class="bi bi-lock"></i>Internal note</button>
       </div>
-      <textarea class="form-control" id="tpMsg" rows="3"></textarea>
-      <div class="tp-cfoot">
-        <span class="hint" id="tpCHint"></span><span class="sp"></span>
-        <button type="button" class="btn btn-outline-success btn-sm" id="tpSendResolve">Send &amp; resolve</button>
-        <button type="button" class="btn btn-primary btn-sm" id="tpSend">Send reply</button>
+      <div class="sp"><i class="bi bi-grip-horizontal"></i></div>
+      <button type="button" class="tp-win-ic" data-win="big" title="Expand" aria-label="Expand"><i class="bi bi-arrows-angle-expand"></i></button>
+      <button type="button" class="tp-win-ic" data-win="close" title="Close (Esc)" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <div class="tp-win-body">
+      <div class="tp-win-for"><span class="lbl" id="tpWinForLbl">To</span><span class="tp-for-chip" id="tpWinFor"></span></div>
+      <div class="tp-win-quick" id="tpWinQuick"></div>
+      <div class="tp-win-ed">
+        <textarea id="tpWinText" maxlength="5000" rows="5" aria-label="Message"></textarea>
+        <div class="tp-win-tools">
+          <button type="button" data-fmt="b" title="Bold (Ctrl+B)" aria-label="Bold"><i class="bi bi-type-bold"></i></button>
+          <button type="button" data-fmt="i" title="Italic (Ctrl+I)" aria-label="Italic"><i class="bi bi-type-italic"></i></button>
+          <button type="button" data-fmt="s" title="Strikethrough" aria-label="Strikethrough"><i class="bi bi-type-strikethrough"></i></button>
+          <button type="button" data-fmt="list" title="Bulleted list" aria-label="Bulleted list"><i class="bi bi-list-ul"></i></button>
+          <button type="button" data-fmt="link" title="Insert link" aria-label="Insert link"><i class="bi bi-link-45deg"></i></button>
+          <span class="cnt" id="tpWinCount">0 / 5000</span>
+        </div>
       </div>
+      <div class="tp-win-sec only-reply" id="tpWinOpts">
+        <div class="tp-win-lbl">Also send via</div><div class="tp-win-seg" id="tpWinVia"></div>
+        <div class="tp-win-lbl" style="margin-top:12px">After sending, set status</div><div class="tp-win-seg" id="tpWinAfter"></div>
+      </div>
+      <div class="tp-win-foot"><span class="tp-win-msg" id="tpWinMsg" role="alert"></span><button type="button" class="btn btn-primary btn-sm" id="tpWinSubmit">Send reply</button></div>
     </div>
   </div>
 </div>
@@ -846,7 +928,7 @@
       t = putTicket(res.ticket);
     }
     detail = t; MSG = []; dTab = "conversation"; cMode = "reply";
-    closePop(); resetComposer(); renderDrawer();
+    closePop(); closeWin(); renderDrawer();
     bootstrap.Offcanvas.getOrCreateInstance($("tpDrawer")).show();
     loadMessages(id);
   }
@@ -887,30 +969,34 @@
       <div class="tp-track" id="tpTrack">${tracker(t)}</div>
       <div class="tp-dr-act">
         ${open ? '<button type="button" class="btn btn-success btn-sm" data-dr="resolve"><i class="bi bi-check2-circle me-1"></i>Mark resolved</button>' : '<button type="button" class="btn btn-outline-primary btn-sm" data-dr="reopen"><i class="bi bi-arrow-counterclockwise me-1"></i>Reopen ticket</button>'}
+        <button type="button" class="tp-qa" data-dr="reply" title="Reply to customer (R)"><i class="bi bi-reply"></i>Reply</button><button type="button" class="tp-qa" data-dr="note" title="Internal note (N)"><i class="bi bi-lock"></i>Note</button>
         <span class="sp"></span>
         ${c ? `<a class="tp-qa ${c.phone ? "" : "off"}" ${c.phone ? `href="tel:${esc(c.phone)}"` : ""}><i class="bi bi-telephone"></i>Call</a><a class="tp-qa wa ${waLink(c.whatsapp || c.phone) ? "" : "off"}" ${waLink(c.whatsapp || c.phone) ? `href="${esc(waLink(c.whatsapp || c.phone))}" target="_blank" rel="noopener"` : ""}><i class="bi bi-whatsapp"></i>WhatsApp</a><a class="tp-qa ${c.email ? "" : "off"}" ${c.email ? `href="mailto:${esc(c.email)}"` : ""}><i class="bi bi-envelope"></i>Email</a>` : ""}</div>`;
     renderDrTabs();
     renderDrBody();
+    syncWin();
   }
   function renderDrTabs() {
     const n = MSG.filter(m => m.type !== "system").length;
     $("tpDrTabs").innerHTML = [["conversation", "Conversation", n ? `<span class="n">${n}</span>` : ""], ["details", "Details", ""]]
       .map(t => `<button type="button" class="tp-dr-tab ${dTab === t[0] ? "active" : ""}" data-dtab="${t[0]}">${t[1]}${t[2]}</button>`).join("");
-    $("tpCompose").classList.toggle("d-none", dTab !== "conversation");
   }
   function renderDrBody() { if (dTab === "conversation") renderThread(); else renderDetails(); }
 
   function renderThread() {
     if (dTab !== "conversation" || !detail) return;
-    const t = detail;
-    let h = "";
-    if (t.description) h += `<div class="tp-msg"><div>${avatarHtml((t.creator || {}).name || "?")}</div><div class="tp-bub"><div class="tp-mh"><b>Original request</b><span class="tag">${esc(t.channel ? CHANNELS[t.channel] || "" : "Ticket")}</span><span class="at" title="${esc(fmtWhen(t.created_at))}">${esc(ago(t.created_at))}</span></div><div class="tp-mb">${esc(t.description)}</div><div class="tp-mf">Raised by ${esc((t.creator || {}).name || "—")}</div></div></div>`;
+    const t = detail, d = draftOf(t.id);
+    let h = `<div class="tp-actbar">
+      <button type="button" class="tp-actbtn" data-dr="reply"><i class="bi bi-reply"></i><span><b>Reply to customer</b><small>${d.reply.trim() ? "Draft saved — continue writing" : "Logged as sent · press R"}</small></span></button>
+      <button type="button" class="tp-actbtn note" data-dr="note"><i class="bi bi-lock"></i><span><b>Internal note</b><small>${d.note.trim() ? "Draft saved — continue writing" : "Only your team sees this · press N"}</small></span></button></div>`;
+    if (t.description) h += `<div class="tp-msg"><div>${avatarHtml((t.creator || {}).name || "?")}</div><div class="tp-bub"><div class="tp-mh"><b>Original request</b><span class="tag">${esc(t.channel ? CHANNELS[t.channel] || "" : "Ticket")}</span><span class="at" title="${esc(fmtWhen(t.created_at))}">${esc(ago(t.created_at))}</span></div><div class="tp-mb">${fmtText(t.description)}</div><div class="tp-mf">Raised by ${esc((t.creator || {}).name || "—")}</div></div></div>`;
     MSG.forEach(m => {
       if (m.type === "system") { h += `<div class="tp-sys">${esc(m.body)}<span class="at">· ${esc(ago(m.created_at))}</span></div>`; return; }
       const name = (m.creator || {}).name || "Someone";
-      h += `<div class="tp-msg ${m.type}"><div>${avatarHtml(name)}</div><div class="tp-bub"><div class="tp-mh"><b>${esc(name)}</b><span class="tag">${m.type === "note" ? "Internal note" : "Reply to customer"}</span><span class="at" title="${esc(fmtWhen(m.created_at))}">${esc(ago(m.created_at))}</span></div><div class="tp-mb">${esc(m.body)}</div></div></div>`;
+      h += `<div class="tp-msg ${m.type}"><div>${avatarHtml(name)}</div><div class="tp-bub"><div class="tp-mh"><b>${esc(name)}</b><span class="tag">${m.type === "note" ? "Internal note" : "Reply to customer"}</span><span class="at" title="${esc(fmtWhen(m.created_at))}">${esc(ago(m.created_at))}</span></div><div class="tp-mb">${fmtText(m.body)}</div></div></div>`;
     });
-    $("tpDrBody").innerHTML = h || '<div class="tp-none">No conversation yet.<br>Send a reply or add an internal note below.</div>';
+    if (!t.description && !MSG.length) h += '<div class="tp-none">No conversation yet.<br>Send a reply or add an internal note.</div>';
+    $("tpDrBody").innerHTML = h;
   }
 
   function propRow(label, field, kind, html, ro) {
@@ -990,34 +1076,272 @@
     if (kind === "select") input.addEventListener("change", () => finish(true));
   }
 
-  /* ---- composer ---- */
+  /* ==================== FLOATING COMPOSER (draggable Reply / Internal note window) ==================== */
 
-  function resetComposer() { $("tpMsg").value = ""; setCMode("reply"); }
-  function setCMode(m) {
-    cMode = m;
-    document.querySelectorAll("#tpCTabs button").forEach(b => { b.classList.toggle("on", b.dataset.cm === m); b.classList.toggle("note", b.dataset.cm === "note"); });
-    $("tpMsg").classList.toggle("note", m === "note");
-    $("tpMsg").placeholder = m === "reply" ? "Write what you told (or will tell) the customer…" : "Private note for your team — the customer never sees this.";
-    $("tpCHint").textContent = m === "reply" ? "Logged as a reply to the customer." : "Only your team can see internal notes.";
-    $("tpSend").textContent = m === "reply" ? "Send reply" : "Add note";
-    $("tpSendResolve").classList.toggle("d-none", m !== "reply");
+  const W = { open: false, mode: "reply", ticketId: null, min: false, big: false, h: "", drafts: {}, pos: lsGet("tp.win.pos", null) };
+  const draftOf = id => W.drafts[id] || (W.drafts[id] = { reply: "", note: "", via: "", after: "" });
+  const firstName = t => ((t && t.contact && t.contact.name) || "").trim().split(/\s+/)[0] || "there";
+
+  /** Safe mini-formatting: **bold**, *italic*, ~~strike~~, "- " bullets, auto-linked URLs. Input is escaped first. */
+  function fmtText(s) {
+    const inline = t => {
+      let h = esc(t);
+      h = h.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?!\*)/g, "$1<em>$2</em>").replace(/~~(.+?)~~/g, "<s>$1</s>");
+      return h.replace(/\bhttps?:\/\/[^\s<]*?(?=(?:&quot;|&#39;|&lt;|&gt;)|[.,;:!?)]*(?:\s|<|$))/g, u => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
+    };
+    const out = []; let list = [];
+    const flush = () => { if (list.length) { out.push("<ul>" + list.map(x => "<li>" + inline(x) + "</li>").join("") + "</ul>"); list = []; } };
+    String(s == null ? "" : s).split(/\r?\n/).forEach(ln => {
+      const m = ln.match(/^\s*[-•]\s+(.*)$/);
+      if (m) list.push(m[1]); else { flush(); out.push(ln.trim() === "" ? "<br>" : "<div>" + inline(ln) + "</div>"); }
+    });
+    flush();
+    return out.join("");
   }
-  async function sendMessage(resolve) {
-    const body = $("tpMsg").value.trim();
-    if (!body) { toast("Write something first.", "danger"); $("tpMsg").focus(); return; }
-    const id = detail.id, btns = [$("tpSend"), $("tpSendResolve")];
-    btns.forEach(b => { b.disabled = true; });
+  // the same text for WhatsApp (*bold* _italic_ ~strike~) and for plain e-mail
+  const toWhatsApp = s => s.replace(/\*\*(.+?)\*\*/g, "\u0001$1\u0001").replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?!\*)/g, "$1_$2_").replace(/\u0001/g, "*").replace(/~~(.+?)~~/g, "~$1~");
+  const plainText = s => s.replace(/\*\*(.+?)\*\*/g, "$1").replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?!\*)/g, "$1$2").replace(/~~(.+?)~~/g, "$1");
+
+  function templates(mode) {
+    return mode === "reply" ? [
+      ["Acknowledge", "Hi {first}, thanks for reaching out. We've received your request ({ticket}) and our team is looking into it. We'll update you shortly."],
+      ["Need details", "Hi {first}, could you please share a few more details (order or invoice number, photos, screenshots) so we can resolve this faster?"],
+      ["Status update", "Hi {first}, a quick update on {ticket}: we're working on it and expect a resolution by {due}."],
+      ["Call back", "Hi {first}, we tried calling you but couldn't connect. Please tell us a good time and we'll call you back."],
+      ["Resolved", "Hi {first}, we've resolved the issue ({ticket}). Please let us know if everything looks good on your side."],
+    ] : [
+      ["Called – no answer", "Called the customer — no answer. Will try again later."],
+      ["Spoke to customer", "Spoke to the customer and confirmed the details:\n- "],
+      ["Escalated", "Escalated to the manager for a decision."],
+      ["Waiting on team", "Waiting on the warehouse / accounts team for an update."],
+    ];
+  }
+  const fillTpl = txt => txt.replace(/\{first\}/g, firstName(detail)).replace(/\{ticket\}/g, (detail && detail.ticket_no) || "your ticket")
+    .replace(/\{due\}/g, detail && detail.due_at ? fmtDate(detail.due_at) : "the coming days").replace(/\{me\}/g, (me && me.name) || "");
+
+  function clampWin(x, y) {
+    const el = $("tpWin"), w = el.offsetWidth, h = el.offsetHeight;
+    x = Math.max(0, Math.min(x, window.innerWidth - w));
+    y = Math.max(0, Math.min(y, window.innerHeight - h));
+    el.style.left = x + "px"; el.style.top = y + "px";
+    return { x, y };
+  }
+  function reclampWin() { if (!W.open || window.innerWidth < 768) return; const r = $("tpWin").getBoundingClientRect(); clampWin(r.left, r.top); }
+  function placeWin() {
+    const el = $("tpWin");
+    if (window.innerWidth < 768) { el.style.left = el.style.top = ""; return; }
+    if (W.pos) { clampWin(W.pos.x, W.pos.y); return; }
+    const w = el.offsetWidth, h = el.offsetHeight;
+    let x = window.innerWidth - Math.min(660, window.innerWidth) - w - 16;      // beside the drawer so the thread stays readable
+    if (x < 8) x = window.innerWidth - w - 16;
+    clampWin(x, window.innerHeight - h - 20);
+  }
+
+  function showWin(mode) {
+    if (!detail) return;
+    W.ticketId = detail.id;
+    if (mode) W.mode = mode;
+    W.open = true;
+    $("tpWin").hidden = false;
+    if (W.min) toggleMin(false);
+    renderWin();
+    placeWin();
+    setTimeout(() => { const t = $("tpWinText"); if (W.open && t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, 40);
+  }
+  function closeWin() { W.open = false; const el = $("tpWin"); if (el) el.hidden = true; }
+  function toggleMin(force) {
+    const el = $("tpWin");
+    W.min = force === undefined ? !W.min : force;
+    if (W.min) { W.h = el.style.height; el.style.height = ""; } else if (W.h) { el.style.height = W.h; }
+    el.classList.toggle("min", W.min);
+    el.querySelector('[data-win="min"] i').className = "bi bi-chevron-" + (W.min ? "up" : "down");
+    reclampWin();
+  }
+  function toggleBig() {
+    const el = $("tpWin");
+    W.big = !W.big;
+    el.classList.toggle("big", W.big);
+    el.style.width = el.style.height = "";
+    el.querySelector('[data-win="big"] i').className = "bi bi-arrows-angle-" + (W.big ? "contract" : "expand");
+    reclampWin();
+  }
+  const winMsg = t => { $("tpWinMsg").textContent = t || ""; };
+
+  function renderWinMeta() {
+    const t = detail;
+    if (!t) return;
+    const c = t.contact, reply = W.mode === "reply";
+    $("tpWinForLbl").textContent = reply ? "To" : "On";
+    $("tpWinFor").innerHTML = reply
+      ? (c ? `${avatarHtml(c.name, "sm")}<span class="nm">${esc(c.name)}</span><span class="co">· ${esc(c.phone || c.email || "")}</span>` : '<span class="nm"><i class="bi bi-person-dash me-1"></i>No customer linked</span><span class="co">· the reply is only logged</span>')
+      : `<i class="bi bi-life-preserver"></i><span class="nm">${esc(t.ticket_no || "#" + t.id)} — ${esc(t.subject)}</span>`;
+  }
+  function renderWinOpts() {
+    const t = detail, d = draftOf(W.ticketId), c = (t && t.contact) || {};
+    if (W.mode !== "reply" || !t) return;
+    const wa = waLink(c.whatsapp || c.phone), em = c.email;
+    if ((d.via === "whatsapp" && !wa) || (d.via === "email" && !em)) d.via = "";
+    const via = [["", "Log only", "journal-text", true, ""], ["whatsapp", "WhatsApp", "whatsapp", !!wa, "No phone number on this customer"], ["email", "Email", "envelope", !!em, "No email on this customer"]];
+    $("tpWinVia").innerHTML = via.map(v => `<button type="button" class="${d.via === v[0] ? "on" : ""}" data-via="${v[0]}" ${v[3] ? "" : `disabled title="${v[4]}"`}><i class="bi bi-${v[2]}"></i>${v[1]}</button>`).join("");
+    const after = [["", "Keep status"], ["in_progress", ST.in_progress], ["waiting", ST.waiting], ["resolved", ST.resolved]];
+    $("tpWinAfter").innerHTML = after.map(a => `<button type="button" class="${d.after === a[0] ? "on" : ""} ${a[0] ? "st-" + a[0] : ""}" data-after="${a[0]}">${esc(a[1])}</button>`).join("");
+  }
+  function updateCount() {
+    const n = $("tpWinText").value.length, c = $("tpWinCount");
+    c.textContent = n + " / 5000"; c.classList.toggle("warn", n > 4750);
+  }
+  function renderWin() {
+    const t = detail;
+    if (!t) return;
+    const d = draftOf(W.ticketId), reply = W.mode === "reply", el = $("tpWin");
+    el.classList.toggle("is-reply", reply); el.classList.toggle("is-note", !reply);
+    el.setAttribute("aria-label", reply ? "Reply to customer" : "Add internal note");
+    document.querySelectorAll("#tpWinModes [data-mode]").forEach(b => { const on = b.dataset.mode === W.mode; b.classList.toggle("on", on); b.setAttribute("aria-selected", on ? "true" : "false"); });
+    const ta = $("tpWinText"), v = d[W.mode];
+    if (ta.value !== v) ta.value = v;
+    ta.placeholder = reply ? "Write your reply to the customer…" : "Private note for your team — the customer never sees this.";
+    $("tpWinQuick").innerHTML = templates(W.mode).map((x, i) => `<button type="button" data-tpl="${i}">${esc(x[0])}</button>`).join("");
+    $("tpWinSubmit").innerHTML = reply ? '<i class="bi bi-send me-1"></i>Send reply' : '<i class="bi bi-lock me-1"></i>Add note';
+    renderWinMeta(); renderWinOpts(); updateCount(); winMsg(""); reclampWin();
+  }
+  function syncWin() {
+    if (!W.open || !detail) return;
+    if (W.ticketId !== detail.id) { W.ticketId = detail.id; renderWin(); } else { renderWinMeta(); renderWinOpts(); }
+  }
+
+  function insertTpl(i) {
+    const tpl = templates(W.mode)[i];
+    if (!tpl) return;
+    const ta = $("tpWinText"), txt = fillTpl(tpl[1]);
+    ta.value = ta.value.trim() ? ta.value.replace(/\s+$/, "") + "\n\n" + txt : txt;
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+    ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  }
+  function applyFmt(kind) {
+    const ta = $("tpWinText");
+    ta.focus();
+    const s0 = ta.selectionStart, e0 = ta.selectionEnd, v = ta.value, sel = v.slice(s0, e0);
+    if (kind === "list") {
+      const a = v.lastIndexOf("\n", s0 - 1) + 1, bi = v.indexOf("\n", e0), b = bi === -1 ? v.length : bi;
+      const block = v.slice(a, b).split("\n").map(x => /^\s*[-•]\s/.test(x) ? x : "- " + x).join("\n");
+      ta.value = v.slice(0, a) + block + v.slice(b);
+      ta.setSelectionRange(a, a + block.length);
+    } else if (kind === "link") {
+      const ins = sel && /^https?:\/\//.test(sel) ? sel : "https://";
+      ta.value = v.slice(0, s0) + ins + v.slice(e0);
+      ta.setSelectionRange(s0 + ins.length, s0 + ins.length);
+    } else {
+      const m = { b: "**", i: "*", s: "~~" }[kind], txt = sel || "text";
+      ta.value = v.slice(0, s0) + m + txt + m + v.slice(e0);
+      ta.setSelectionRange(s0 + m.length, s0 + m.length + txt.length);
+    }
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  /** Open WhatsApp / the mail app with the drafted reply. Must run synchronously inside the click, or popup blockers stop it. */
+  function openVia(via, text) {
+    const c = detail && detail.contact;
+    if (!c) return;
+    if (via === "whatsapp") {
+      const u = waLink(c.whatsapp || c.phone);
+      if (u) window.open(u + "?text=" + encodeURIComponent(toWhatsApp(text)), "_blank", "noopener");
+    } else if (via === "email" && c.email) {
+      const a = document.createElement("a");
+      a.href = "mailto:" + c.email + "?subject=" + encodeURIComponent("Re: [" + (detail.ticket_no || "#" + detail.id) + "] " + detail.subject) + "&body=" + encodeURIComponent(plainText(text));
+      a.click();
+    }
+  }
+
+  async function submitWin() {
+    const id = W.ticketId, d = draftOf(id), mode = W.mode, text = $("tpWinText").value.trim(), btn = $("tpWinSubmit");
+    winMsg("");
+    if (!text) { winMsg("Write something first."); $("tpWinText").focus(); return; }
+    if (mode === "reply" && d.via) openVia(d.via, text);
+    btn.disabled = true;
     try {
-      const res = await reqJson(url("message", id), "POST", { type: cMode, body });
-      if (!res.success) { toast(firstErr(res, "Couldn't send."), "danger"); return; }
-      MSG.push(res.item);
-      Object.assign(detail, res.ticket);
-      $("tpMsg").value = "";
-      renderThread(); renderDrTabs(); renderAll();
-      const b = $("tpDrBody"); b.scrollTop = b.scrollHeight;
+      const res = await reqJson(url("message", id), "POST", { type: mode, body: text });
+      if (!res.success) { winMsg(firstErr(res, "Couldn't send.")); return; }
+      if (detail && detail.id === id) { MSG.push(res.item); Object.assign(detail, res.ticket); }
+      const after = mode === "reply" ? d.after : "";
+      d[mode] = ""; d.via = ""; d.after = "";
       toast(res.message);
-      if (resolve && isOpen(detail)) await setStatus(id, "resolved");
-    } catch (e) { /* toast shown */ } finally { btns.forEach(b => { b.disabled = false; }); }
+      if (after) await setStatus(id, after);
+    } catch (e) { return; } finally { btn.disabled = false; }
+    closeWin();
+    if (detail && detail.id === id) {
+      dTab = "conversation"; renderDrTabs(); renderThread(); renderAll();
+      const b = $("tpDrBody"); b.scrollTop = b.scrollHeight;
+    }
+  }
+
+  function bindWindow() {
+    const el = $("tpWin"), handle = $("tpWinHandle");
+
+    // drag by the header (mouse, touch and pen)
+    let drag = null;
+    handle.addEventListener("pointerdown", e => {
+      if (e.button !== 0 || e.target.closest("button") || window.innerWidth < 768) return;
+      const r = el.getBoundingClientRect();
+      drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+      handle.setPointerCapture(e.pointerId);
+      el.classList.add("dragging");
+    });
+    handle.addEventListener("pointermove", e => { if (drag) clampWin(e.clientX - drag.dx, e.clientY - drag.dy); });
+    const end = () => {
+      if (!drag) return;
+      drag = null; el.classList.remove("dragging");
+      const r = el.getBoundingClientRect();
+      W.pos = { x: Math.round(r.left), y: Math.round(r.top) };
+      lsSet("tp.win.pos", W.pos);
+    };
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
+    handle.addEventListener("dblclick", e => { if (e.target.closest("button")) return; W.pos = null; lsSet("tp.win.pos", null); placeWin(); });
+    handle.addEventListener("keydown", e => {
+      if (!e.altKey || e.key.indexOf("Arrow") !== 0 || window.innerWidth < 768) return;
+      e.preventDefault();
+      const r = el.getBoundingClientRect(), st = e.shiftKey ? 60 : 20;
+      const p = clampWin(r.left + (e.key === "ArrowRight" ? st : e.key === "ArrowLeft" ? -st : 0), r.top + (e.key === "ArrowDown" ? st : e.key === "ArrowUp" ? -st : 0));
+      W.pos = p; lsSet("tp.win.pos", p);
+    });
+    window.addEventListener("resize", reclampWin);
+
+    el.addEventListener("click", e => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.win === "close") closeWin();
+      else if (b.dataset.win === "min") toggleMin();
+      else if (b.dataset.win === "big") toggleBig();
+      else if (b.dataset.mode) { W.mode = b.dataset.mode; renderWin(); $("tpWinText").focus(); }
+      else if (b.dataset.fmt) applyFmt(b.dataset.fmt);
+      else if (b.dataset.tpl !== undefined) insertTpl(parseInt(b.dataset.tpl, 10));
+      else if (b.dataset.via !== undefined) { draftOf(W.ticketId).via = b.dataset.via; renderWinOpts(); }
+      else if (b.dataset.after !== undefined) { draftOf(W.ticketId).after = b.dataset.after; renderWinOpts(); }
+      else if (b.id === "tpWinSubmit") submitWin();
+    });
+    $("tpWinText").addEventListener("input", e => {
+      draftOf(W.ticketId)[W.mode] = e.target.value;
+      updateCount(); winMsg("");
+      if (dTab === "conversation" && $("tpDrBody").querySelector(".tp-actbar")) { const s = $("tpDrBody").scrollTop; renderThread(); $("tpDrBody").scrollTop = s; }
+    });
+    $("tpWinText").addEventListener("keydown", e => {
+      const k = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && k === "b") { e.preventDefault(); applyFmt("b"); }
+      else if ((e.ctrlKey || e.metaKey) && k === "i") { e.preventDefault(); applyFmt("i"); }
+    });
+    el.addEventListener("keydown", e => {
+      if (e.key === "Escape") { e.stopPropagation(); closeWin(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); submitWin(); }
+    });
+
+    // R = reply, N = internal note (when a ticket is open and you're not typing)
+    document.addEventListener("keydown", e => {
+      if (!detail || !$("tpDrawer").classList.contains("show") || popEl || e.ctrlKey || e.metaKey || e.altKey) return;
+      const ae = document.activeElement || {};
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName || "") || ae.isContentEditable) return;
+      if (e.key === "r" || e.key === "R") { e.preventDefault(); showWin("reply"); }
+      else if (e.key === "n" || e.key === "N") { e.preventDefault(); showWin("note"); }
+    });
   }
 
   function bindDrawer() {
@@ -1030,10 +1354,10 @@
       if ((el = e.target.closest('[data-act="status"]'))) { statusMenu(el, detail); return; }
       if ((el = e.target.closest("[data-dtab]"))) { dTab = el.dataset.dtab; closePop(); renderDrTabs(); renderDrBody(); if (dTab === "conversation") { const b = $("tpDrBody"); b.scrollTop = b.scrollHeight; } return; }
       if ((el = e.target.closest("[data-pri]"))) { if (el.dataset.pri !== detail.priority) patchById(detail.id, { priority: el.dataset.pri }); return; }
-      if ((el = e.target.closest("[data-cm]"))) { setCMode(el.dataset.cm); $("tpMsg").focus(); return; }
       if ((el = e.target.closest("[data-dr]"))) {
         const a = el.dataset.dr;
         if (a === "copy") copyText(location.origin + location.pathname + "?ticket=" + detail.id, "Link copied");
+        else if (a === "reply" || a === "note") showWin(a);
         else if (a === "delete") askDelete(detail.id);
         else if (a === "resolve") setStatus(detail.id, "resolved");
         else if (a === "reopen") popMenu(el, [{ hd: "Reopen as" }].concat(OPEN.map(k => ({ label: ST[k], dot: "st-" + k, fn: () => setStatus(detail.id, k) }))));
@@ -1044,11 +1368,10 @@
       if ((el = e.target.closest(".tp-prop-v[data-edit]"))) startEdit(el);
     });
     dr.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches(".tp-prop-v[data-edit]")) { e.preventDefault(); startEdit(e.target); } });
-    $("tpMsg").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendMessage(false); } });
-    $("tpSend").addEventListener("click", () => sendMessage(false));
-    $("tpSendResolve").addEventListener("click", () => sendMessage(true));
+    bindWindow();
     $("tpConfirmDelete").addEventListener("click", confirmDelete);
-    dr.addEventListener("hidden.bs.offcanvas", closePop);
+    dr.addEventListener("hide.bs.offcanvas", e => { if (e.target === dr) closeWin(); });
+    dr.addEventListener("hidden.bs.offcanvas", e => { if (e.target === dr) closePop(); });
   }
 
   /* ---------------- reusable modal integration ---------------- */
@@ -1078,7 +1401,6 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     bindToolbar(); bindTable(); bindBoard(); bindDrawer();
-    setCMode("reply");
     renderAll();
     loadTickets().then(openFromQuery).catch(() => { loading = false; renderAll(); });
   });

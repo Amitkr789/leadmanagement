@@ -10,6 +10,14 @@ class Task extends Model
 {
     use HasFactory;
 
+    /** Relations (+ columns) sent to the browser with every task, so the UI can show "Related to". */
+    public const LINK_RELATIONS = [
+        'deal:id,name,stage',
+        'lead:id,customer_name,lead_type',
+        'contact:id,name',
+        'company:id,name',
+    ];
+
     protected $fillable = [
         'task_name',
         'description',
@@ -19,6 +27,10 @@ class Task extends Model
         'assigned_to',
         'assigned_by',
         'completed_at',
+        'deal_id',
+        'lead_id',
+        'contact_id',
+        'company_id',
     ];
 
     protected function casts(): array
@@ -40,6 +52,26 @@ class Task extends Model
     public function assigner()
     {
         return $this->belongsTo(Admin::class, 'assigned_by');
+    }
+
+    public function deal()
+    {
+        return $this->belongsTo(Deal::class);
+    }
+
+    public function lead()
+    {
+        return $this->belongsTo(Lead::class);
+    }
+
+    public function contact()
+    {
+        return $this->belongsTo(Contact::class);
+    }
+
+    public function company()
+    {
+        return $this->belongsTo(Company::class);
     }
 
     public function comments()
@@ -76,6 +108,12 @@ class Task extends Model
         }
 
         return $query->where('assigned_to', $admin->id);
+    }
+
+    /** Tasks that are not finished yet. */
+    public function scopeOpen(Builder $query): Builder
+    {
+        return $query->where('status', '!=', 'completed');
     }
 
     /* ---------------- Helpers ---------------- */

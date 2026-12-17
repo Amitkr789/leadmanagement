@@ -5,11 +5,12 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use App\Models\Concerns\HasFollowUps;
 
 class Contact extends Model
 {
     use BelongsToTenant;
-
+    use HasFollowUps;   // $deal->followUps, aur record delete hone par uske notes bhi hat jaate hain
     protected $fillable = ['name', 'email', 'phone', 'whatsapp', 'job_title', 'company_id', 'created_by'];
 
     protected static function booted(): void

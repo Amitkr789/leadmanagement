@@ -28,8 +28,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'super_admin'  => \App\Http\Middleware\SuperAdminMiddleware::class,
             'console.gate' => \App\Http\Middleware\ConsoleGate::class,
             'console.auth' => \App\Http\Middleware\ConsoleAuth::class,
+            
         ]);
-
+        $middleware->appendToGroup('web', \App\Http\Middleware\EnsureModuleAccess::class);
+$middleware->validateCsrfTokens(except: ['razorpay/webhook']);
         $middleware->trustProxies(at: '*'); // ONLY if the origin accepts traffic from Cloudflare alone
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -13,12 +13,102 @@ use App\Models\Task;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class DashboardController extends Controller
 {
     private function currentAdmin(): Admin
     {
         return Auth::guard('admin')->user();
+    }
+
+    /* ==================== TENANT ISOLATION ====================
+       Every company (tenant) is a separate world. Whatever the client sends, every
+       query below is pinned to the logged-in admin's own tenant:
+
+         - a model that has a tenant_id column is filtered on it directly;
+         - a model without one is filtered through the admin column that owns the row
+           (created_by / assigned_to ...) limited to THIS tenant's admins;
+         - a model that has neither is hidden (zero rows) rather than shown across
+           companies, and a warning is written to the Laravel log so it can be fixed.
+
+       Role rules inside a tenant:
+         super_admin -> everything of every user in the company, including their own,
+                        and may pivot the page onto one teammate of the same company;
+         any other   -> only their own numbers (see data()).                             */
+
+    private ?int $tenantId = null;
+    private ?array $tenantAdminIds = null;
+    private array $unscopedModels = [];
+    private static array $columnCache = [];
+
+    private function bootTenant(Admin $admin): bool
+    {
+        $this->tenantId = $admin->tenant_id ? (int) $admin->tenant_id : null;
+        $this->tenantAdminIds = null;
+        $this->unscopedModels = [];
+
+        return $this->tenantId !== null;
+    }
+
+    /** Ids of every admin that belongs to this tenant (explicit, independent of any global scope). */
+    private function tenantAdminIds(): array
+    {
+        if ($this->tenantAdminIds === null) {
+            $this->tenantAdminIds = $this->tenantId === null ? [] : Admin::withoutGlobalScopes()
+                ->where('tenant_id', $this->tenantId)
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+        }
+
+        return $this->tenantAdminIds;
+    }
+
+    private function hasTenantColumn(string $table): bool
+    {
+        return self::$columnCache[$table] ??= Schema::hasColumn($table, 'tenant_id');
+    }
+
+    /** Pins a query on $modelClass to the current tenant. See the block comment above. */
+    private function inTenant($query, string $modelClass, ?string $adminColumn = null, ?\Closure $fallback = null)
+    {
+        $table = (new $modelClass)->getTable();
+
+        if ($this->tenantId === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        if ($this->hasTenantColumn($table)) {
+            return $query->where($table . '.tenant_id', $this->tenantId);
+        }
+
+        if ($adminColumn !== null) {
+            return $query->whereIn($table . '.' . $adminColumn, $this->tenantAdminIds() ?: [0]);
+        }
+
+        if ($fallback !== null) {
+            $fallback($query, $this->tenantAdminIds() ?: [0]);
+            return $query;
+        }
+
+        $this->unscopedModels[$modelClass] = true;
+
+        return $query->whereRaw('1 = 0');
+    }
+
+    private function logUnscoped(): void
+    {
+        if ($this->unscopedModels) {
+            Log::warning('Dashboard hid data because these tables have no tenant_id column and no owner column to scope by: '
+                . implode(', ', array_keys($this->unscopedModels)));
+        }
+    }
+
+    private function emptyTenantResponse(Request $request)
+    {
+        return response()->json(['success' => false, 'message' => 'Your account is not linked to a company workspace.'], 403);
     }
 
     /* ==================== PAGE ====================
@@ -30,11 +120,15 @@ class DashboardController extends Controller
     public function index()
     {
         $admin = $this->currentAdmin();
+        $hasTenant = $this->bootTenant($admin);
 
+        // The person picker only ever lists teammates of the same company.
         return view('home', [
             'isSuperAdmin' => $admin->isSuperAdmin(),
-            'teamAdmins'   => $admin->isSuperAdmin()
-                ? Admin::where('status', 'active')->orderBy('name')->get(['id', 'name', 'role'])
+            // saved dashboards + widget catalogue, so the page can draw itself without a second request
+            'boot'         => DashboardLayoutController::boot($admin),
+            'teamAdmins'   => ($admin->isSuperAdmin() && $hasTenant)
+                ? Admin::withoutGlobalScopes()->where('tenant_id', $this->tenantId)->where('status', 'active')->orderBy('name')->get(['id', 'name', 'role'])
                 : collect(),
         ]);
     }
@@ -54,24 +148,38 @@ class DashboardController extends Controller
         $admin = $this->currentAdmin();
         $isSuper = $admin->isSuperAdmin();
 
+        if (! $this->bootTenant($admin)) {
+            return $this->emptyTenantResponse($request);
+        }
+
         [$from, $to, $label] = $this->resolveRange($request);
         [$prevFrom, $prevTo] = $this->previousRange($from, $to);
 
         // Non-super admins can never look at anyone else's numbers —
         // whatever admin_id they pass in is silently ignored.
+        // A super admin can pivot onto one person, but only a person of the SAME company.
         if ($isSuper) {
             $requested = $request->input('admin_id', 'all');
             $scopeAdminId = ($requested === 'all' || $requested === null || $requested === '') ? null : (int) $requested;
+
+            if ($scopeAdminId !== null && ! in_array($scopeAdminId, $this->tenantAdminIds(), true)) {
+                return response()->json(['success' => false, 'message' => 'That team member does not belong to your company.'], 403);
+            }
         } else {
             $scopeAdminId = $admin->id;
         }
 
-        return response()->json([
+        $scopedName = $scopeAdminId
+            ? Admin::withoutGlobalScopes()->where('tenant_id', $this->tenantId)->whereKey($scopeAdminId)->value('name')
+            : null;
+
+        $payload = [
             'success' => true,
+            'generated_at' => now()->toIso8601String(),
             'range' => ['from' => $from->toDateString(), 'to' => $to->toDateString(), 'label' => $label],
             'is_super_admin' => $isSuper,
             'scoped_admin_id' => $scopeAdminId,
-            'scoped_admin_name' => $scopeAdminId ? Admin::find($scopeAdminId)?->name : null,
+            'scoped_admin_name' => $scopedName,
 
             'leads'      => $this->leadStats($from, $to, $prevFrom, $prevTo, $scopeAdminId),
             'earnings'   => $this->earningStats($from, $to, $prevFrom, $prevTo, $scopeAdminId),
@@ -81,12 +189,17 @@ class DashboardController extends Controller
             'chats'      => $this->chatStats(),
             'inventory'  => $this->inventoryStats(),
 
-            'leaderboard'   => ($isSuper && $scopeAdminId === null) ? $this->leaderboard($from, $to) : [],
+            // leaderboard costs a few queries per team member, so only compute it when the page has that widget (?leaderboard=1)
+            'leaderboard'   => ($isSuper && $scopeAdminId === null && $request->boolean('leaderboard')) ? $this->leaderboard($from, $to) : [],
             'top_customers' => $this->topCustomers($from, $to, $scopeAdminId),
             'recent_leads'  => $this->recentLeads($scopeAdminId),
             'recent_bills'  => $this->recentBills($scopeAdminId),
             'upcoming_reminders' => $this->upcomingReminders($scopeAdminId),
-        ]);
+        ];
+
+        $this->logUnscoped();
+
+        return response()->json($payload);
     }
 
     /* ==================== RANGE HELPERS ==================== */
@@ -178,7 +291,7 @@ class DashboardController extends Controller
 
     private function leadStats(Carbon $from, Carbon $to, Carbon $prevFrom, Carbon $prevTo, ?int $scopeAdminId): array
     {
-        $scoped = Lead::query();
+        $scoped = $this->inTenant(Lead::query(), Lead::class, 'created_by');
         $this->scopeLeadsTo($scoped, $scopeAdminId);
 
         $allTime = (clone $scoped)->count();
@@ -206,7 +319,9 @@ class DashboardController extends Controller
             'conversion_rate' => $inRange->count() > 0 ? round(($converted / $inRange->count()) * 100, 1) : 0.0,
             'by_type' => $byType,
             'by_source' => $bySource,
+            'previous_total' => $prevCount,
             'trend' => $this->groupTrend($inRange, $from, $to, 'created_at'),
+            'converted_trend' => $this->groupTrend($inRange->where('lead_type', 'converted'), $from, $to, 'created_at'),
         ];
     }
 
@@ -217,7 +332,7 @@ class DashboardController extends Controller
 
     private function earningStats(Carbon $from, Carbon $to, Carbon $prevFrom, Carbon $prevTo, ?int $scopeAdminId): array
     {
-        $base = Bill::query();
+        $base = $this->inTenant(Bill::query(), Bill::class, 'created_by');
         if ($scopeAdminId !== null) {
             $base->where('created_by', $scopeAdminId);
         }
@@ -235,6 +350,7 @@ class DashboardController extends Controller
 
         return [
             'total_earning' => round($invoices->sum('grand_total'), 2),
+            'previous_total' => round((float) $prevInvoiceTotal, 2),
             'change_pct' => $this->percentChange($invoices->sum('grand_total'), $prevInvoiceTotal),
             'invoice_count' => $invoices->count(),
             'avg_invoice_value' => $invoices->count() > 0 ? round($invoices->avg('grand_total'), 2) : 0.0,
@@ -254,7 +370,10 @@ class DashboardController extends Controller
 
     private function adLeadStats(Carbon $from, Carbon $to, ?int $scopeAdminId): array
     {
-        $query = MetaLead::query()->whereBetween('created_at', [$from, $to]);
+        // A MetaLead has no owner column; without tenant_id it is attributed through the lead it was converted into.
+        $query = $this->inTenant(MetaLead::query(), MetaLead::class, null, function ($q, array $ids) {
+            $q->whereHas('convertedLead', fn ($l) => $l->whereIn('created_by', $ids));
+        })->whereBetween('created_at', [$from, $to]);
 
         if ($scopeAdminId !== null) {
             $query->whereHas('convertedLead', fn ($q) => $q->where('created_by', $scopeAdminId));
@@ -270,6 +389,7 @@ class DashboardController extends Controller
             'discarded' => $discarded,
             'pending' => max($all->count() - $converted - $discarded, 0),
             'conversion_rate' => $all->count() > 0 ? round(($converted / $all->count()) * 100, 1) : 0.0,
+            'trend' => $this->groupTrend($all, $from, $to, 'created_at'),
         ];
     }
 
@@ -277,7 +397,7 @@ class DashboardController extends Controller
 
     private function taskStats(Carbon $from, Carbon $to, Carbon $prevFrom, Carbon $prevTo, ?int $scopeAdminId): array
     {
-        $base = Task::query();
+        $base = $this->inTenant(Task::query(), Task::class, 'assigned_to');
         if ($scopeAdminId !== null) {
             $base->where('assigned_to', $scopeAdminId);
         }
@@ -294,6 +414,8 @@ class DashboardController extends Controller
             'in_progress' => $tasks->where('status', 'in_progress')->count(),
             'completed' => $completed,
             'change_pct' => $this->percentChange($completed, $prevCompleted),
+            'previous_completed' => $prevCompleted,
+            'trend' => $this->groupTrend($tasks->where('status', 'completed'), $from, $to, 'created_at'),
             'reverted' => $tasks->where('status', 'reverted')->count(),
             'on_hold' => $tasks->where('status', 'on_hold')->count(),
             'overdue' => $tasks->filter(fn ($t) => $t->isOverdue())->count(),
@@ -307,7 +429,7 @@ class DashboardController extends Controller
 
     private function reminderStats(?int $scopeAdminId): array
     {
-        $query = LeadReminder::query()->where('status', 'scheduled');
+        $query = $this->inTenant(LeadReminder::query(), LeadReminder::class, 'created_by')->where('status', 'scheduled');
         if ($scopeAdminId !== null) {
             $query->where('created_by', $scopeAdminId);
         }
@@ -344,7 +466,10 @@ class DashboardController extends Controller
 
     private function chatStats(): array
     {
-        $all = ChatConversation::query()->get(['id', 'ai_active', 'handling_admin_id', 'assigned_admin_id', 'escalated_at']);
+        // Conversations that nobody in this company has picked up yet cannot be attributed without a tenant_id column.
+        $all = $this->inTenant(ChatConversation::query(), ChatConversation::class, null, function ($q, array $ids) {
+            $q->where(fn ($w) => $w->whereIn('assigned_admin_id', $ids)->orWhereIn('handling_admin_id', $ids));
+        })->get(['id', 'ai_active', 'handling_admin_id', 'assigned_admin_id', 'escalated_at']);
 
         return [
             'total' => $all->count(),
@@ -360,7 +485,7 @@ class DashboardController extends Controller
     private function inventoryStats(): array
     {
         return [
-            'products_tracked' => InventoryItem::query()->distinct('product_id')->count('product_id'),
+            'products_tracked' => $this->inTenant(InventoryItem::query(), InventoryItem::class)->distinct('product_id')->count('product_id'),
         ];
     }
 
@@ -371,20 +496,20 @@ class DashboardController extends Controller
 
     private function leaderboard(Carbon $from, Carbon $to): array
     {
-        return Admin::where('status', 'active')->get(['id', 'name', 'role'])
+        return Admin::withoutGlobalScopes()->where('tenant_id', $this->tenantId)->where('status', 'active')->get(['id', 'name', 'role'])
             ->map(function ($a) use ($from, $to) {
-                $leadCount = Lead::whereBetween('created_at', [$from, $to])
+                $leadCount = $this->inTenant(Lead::query(), Lead::class, 'created_by')->whereBetween('created_at', [$from, $to])
                     ->where(function ($q) use ($a) {
                         $q->where('created_by', $a->id)
                             ->orWhereHas('assignedAdmins', fn ($q2) => $q2->where('admins.id', $a->id));
                     })->count();
 
-                $earning = Bill::whereBetween('billing_date', [$from, $to])
+                $earning = $this->inTenant(Bill::query(), Bill::class, 'created_by')->whereBetween('billing_date', [$from, $to])
                     ->where('bill_type', 'invoice')
                     ->where('created_by', $a->id)
                     ->sum('grand_total');
 
-                $tasksCompleted = Task::whereBetween('created_at', [$from, $to])
+                $tasksCompleted = $this->inTenant(Task::query(), Task::class, 'assigned_to')->whereBetween('created_at', [$from, $to])
                     ->where('assigned_to', $a->id)
                     ->where('status', 'completed')
                     ->count();
@@ -407,7 +532,7 @@ class DashboardController extends Controller
 
     private function topCustomers(Carbon $from, Carbon $to, ?int $scopeAdminId): array
     {
-        $query = Bill::whereBetween('billing_date', [$from, $to])->where('bill_type', 'invoice');
+        $query = $this->inTenant(Bill::query(), Bill::class, 'created_by')->whereBetween('billing_date', [$from, $to])->where('bill_type', 'invoice');
         if ($scopeAdminId !== null) {
             $query->where('created_by', $scopeAdminId);
         }
@@ -425,7 +550,7 @@ class DashboardController extends Controller
 
     private function recentLeads(?int $scopeAdminId)
     {
-        $query = Lead::with('creator:id,name')->orderByDesc('is_pinned')->orderByDesc('id')->limit(6);
+        $query = $this->inTenant(Lead::with('creator:id,name'), Lead::class, 'created_by')->orderByDesc('is_pinned')->orderByDesc('id')->limit(6);
         $this->scopeLeadsTo($query, $scopeAdminId);
 
         return $query->get(['id', 'customer_name', 'product_name', 'phone', 'lead_type', 'source', 'created_by', 'created_at']);
@@ -433,7 +558,7 @@ class DashboardController extends Controller
 
     private function recentBills(?int $scopeAdminId)
     {
-        $query = Bill::with('creator:id,name')->orderByDesc('id')->limit(6);
+        $query = $this->inTenant(Bill::with('creator:id,name'), Bill::class, 'created_by')->orderByDesc('id')->limit(6);
         if ($scopeAdminId !== null) {
             $query->where('created_by', $scopeAdminId);
         }
@@ -443,7 +568,7 @@ class DashboardController extends Controller
 
     private function upcomingReminders(?int $scopeAdminId)
     {
-        $query = LeadReminder::with('lead:id,customer_name')
+        $query = $this->inTenant(LeadReminder::with('lead:id,customer_name'), LeadReminder::class, 'created_by')
             ->where('status', 'scheduled')
             ->orderBy('reminder_date')
             ->orderBy('reminder_time')

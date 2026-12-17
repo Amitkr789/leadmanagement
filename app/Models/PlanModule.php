@@ -8,6 +8,43 @@ class PlanModule extends Model
 {
     protected $guarded = [];
 
+    /** Availability of a module. Coming soon = can be put in a plan and shown, but cannot be used yet. */
+    public const STATUSES = ['live' => 'Live', 'beta' => 'Beta', 'coming_soon' => 'Coming soon'];
+
+    private static ?array $soonCache = null;
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => static::flushCache());
+        static::deleted(fn () => static::flushCache());
+    }
+
+    public static function flushCache(): void
+    {
+        static::$soonCache = null;
+    }
+
+    /** Keys of modules that are announced but not usable yet (cached for the request). */
+    public static function comingSoonKeys(): array
+    {
+        return static::$soonCache ??= static::where('status', 'coming_soon')->pluck('key')->all();
+    }
+
+    /** Turns a starter-pack meta array into column values. */
+    public static function metaAttributes(array $meta): array
+    {
+        $i = $meta['integration'] ?? null;
+
+        return array_filter([
+            'status' => $meta['status'] ?? null,
+            'is_integration' => $i ? true : null,
+            'integration_category' => $i['category'] ?? null,
+            'integration_provider' => $i['provider'] ?? null,
+            'brand_bg' => $i['bg'] ?? null,
+            'brand_fg' => $i['fg'] ?? null,
+        ], fn ($v) => $v !== null);
+    }
+
     /**
      * Icon picker, grouped. icon => search keywords.
      * Bootstrap Icons has no Gmail / Outlook logo, so those use the closest icon and are findable by name.
@@ -74,28 +111,39 @@ class PlanModule extends Model
         ],
     ];
 
-    /** One-click CRM modules (HubSpot-style). key => [label, icon, description] */
+    /**
+     * One-click CRM modules (HubSpot-style). key => [label, icon, description, meta?]
+     * meta = ['status' => live|beta|coming_soon, 'integration' => [category, provider, bg, fg]]
+     * An integration module is listed in the Integrations hub. "provider" links it to a connector that exists in code.
+     */
     public const STARTER_PACK = [
+        'integrations' => ['Integrations', 'bi-plug', 'Connect your mailbox, calendar and other apps'],
         'leads' => ['Leads', 'bi-person-lines-fill', 'Capture, score and track every lead'],
         'contacts' => ['Contacts', 'bi-people', 'Contact directory with full history'],
         'companies' => ['Companies', 'bi-buildings', 'Accounts and organisations'],
         'deals' => ['Deals & Pipeline', 'bi-kanban', 'Drag-and-drop sales pipeline'],
         'tasks' => ['Tasks & Reminders', 'bi-check2-square', 'Follow-up tasks with due dates'],
+        'chat' => ['Chat Inbox', 'bi-chat-dots', 'WhatsApp and team chat inbox'],
         'calendar' => ['Calendar', 'bi-calendar-event', 'Meetings, follow-ups and scheduling'],
-        'google_calendar' => ['Google Calendar Sync', 'bi-calendar-week', 'Two-way Google Calendar sync'],
+        'google_calendar' => ['Google Calendar Sync', 'bi-calendar-week', 'Sync follow-ups and meetings with your calendar', ['status' => 'coming_soon', 'integration' => ['category' => 'calendar', 'provider' => null, 'bg' => '#E8F0FE', 'fg' => '#1A73E8']]],
         'email' => ['Email', 'bi-envelope', 'Send and track emails from the CRM'],
-        'gmail' => ['Gmail Sync', 'bi-envelope-at', 'Connect Gmail and see conversations on the lead'],
-        'outlook' => ['Outlook Sync', 'bi-microsoft', 'Connect Outlook mail and calendar'],
+        'gmail' => ['Gmail', 'bi-envelope-at', 'Send email from your Gmail account and log it on the lead', ['integration' => ['category' => 'email', 'provider' => 'gmail', 'bg' => '#FDECEA', 'fg' => '#D93025']]],
+        'yahoo' => ['Yahoo Mail', 'bi-envelope-paper', 'Send email from your Yahoo account', ['integration' => ['category' => 'email', 'provider' => 'yahoo', 'bg' => '#F1E9FF', 'fg' => '#6001D2']]],
+        'outlook' => ['Outlook', 'bi-microsoft', 'Send email from Outlook or Hotmail', ['integration' => ['category' => 'email', 'provider' => 'outlook', 'bg' => '#E3F0FC', 'fg' => '#0A64C8']]],
+        'microsoft365' => ['Microsoft 365', 'bi-building', 'Send email from your work Microsoft 365 mailbox', ['integration' => ['category' => 'email', 'provider' => 'microsoft365', 'bg' => '#FFF1E5', 'fg' => '#D2530A']]],
+        'zoho_mail' => ['Zoho Mail', 'bi-envelope-at', 'Send email from your Zoho mailbox', ['integration' => ['category' => 'email', 'provider' => 'zoho', 'bg' => '#E8F6EE', 'fg' => '#1B8A4B']]],
+        'smtp' => ['Custom SMTP', 'bi-hdd-network', 'Connect any mail server with SMTP details', ['integration' => ['category' => 'email', 'provider' => 'custom', 'bg' => '#EEF0F8', 'fg' => '#4338CA']]],
         'email_campaigns' => ['Email Campaigns', 'bi-megaphone', 'Bulk email campaigns and templates'],
         'sms' => ['SMS', 'bi-chat-square-text', 'Send SMS to leads and customers'],
         'calls' => ['Call Logging', 'bi-telephone', 'Log and record calls on the lead'],
         'video_meetings' => ['Video Meetings', 'bi-camera-video', 'Schedule and join video meetings'],
-        'facebook' => ['Facebook', 'bi-facebook', 'Facebook Lead Ads and Messenger'],
-        'instagram' => ['Instagram', 'bi-instagram', 'Instagram DMs and lead capture'],
-        'linkedin' => ['LinkedIn', 'bi-linkedin', 'LinkedIn lead forms and outreach'],
-        'twitter_x' => ['X (Twitter)', 'bi-twitter-x', 'X mentions and DMs'],
-        'youtube' => ['YouTube', 'bi-youtube', 'YouTube channel leads'],
-        'telegram' => ['Telegram', 'bi-telegram', 'Telegram chat inbox'],
+        'slack' => ['Slack', 'bi-slack', 'Get new-lead and reminder alerts in a channel', ['status' => 'coming_soon', 'integration' => ['category' => 'messaging', 'provider' => null, 'bg' => '#F4E8F7', 'fg' => '#8A2BA8']]],
+        'facebook' => ['Facebook', 'bi-facebook', 'Facebook Lead Ads and Messenger', ['status' => 'coming_soon', 'integration' => ['category' => 'social', 'provider' => null, 'bg' => '#E7F0FF', 'fg' => '#1877F2']]],
+        'instagram' => ['Instagram', 'bi-instagram', 'Instagram DMs and lead capture', ['status' => 'coming_soon', 'integration' => ['category' => 'social', 'provider' => null, 'bg' => '#FDE8F1', 'fg' => '#C13584']]],
+        'linkedin' => ['LinkedIn', 'bi-linkedin', 'LinkedIn lead forms and outreach', ['status' => 'coming_soon', 'integration' => ['category' => 'social', 'provider' => null, 'bg' => '#E5F1F8', 'fg' => '#0A66C2']]],
+        'twitter_x' => ['X (Twitter)', 'bi-twitter-x', 'X mentions and DMs', ['status' => 'coming_soon', 'integration' => ['category' => 'social', 'provider' => null, 'bg' => '#EEF0F4', 'fg' => '#111111']]],
+        'youtube' => ['YouTube', 'bi-youtube', 'YouTube channel leads', ['status' => 'coming_soon', 'integration' => ['category' => 'social', 'provider' => null, 'bg' => '#FDEAEA', 'fg' => '#FF0000']]],
+        'telegram' => ['Telegram', 'bi-telegram', 'Telegram chat inbox', ['status' => 'coming_soon', 'integration' => ['category' => 'social', 'provider' => null, 'bg' => '#E5F4FC', 'fg' => '#229ED9']]],
         'meta_leads' => ['Meta Lead Ads', 'bi-facebook', 'Auto-import Facebook and Instagram lead forms'],
         'web_forms' => ['Web Forms', 'bi-input-cursor-text', 'Embed forms that create leads'],
         'workflows' => ['Workflow Automation', 'bi-diagram-3', 'Automate assignment, follow-ups and alerts'],
@@ -109,7 +157,7 @@ class PlanModule extends Model
         'documents' => ['Documents', 'bi-folder2-open', 'Files attached to leads and deals'],
         'support_tickets' => ['Support Tickets', 'bi-headset', 'Customer support helpdesk'],
         'import_export' => ['Import & Export', 'bi-cloud-arrow-up', 'Bulk import and export of data'],
-        'api_webhooks' => ['API & Webhooks', 'bi-plug', 'Connect other tools'],
+        'api_webhooks' => ['API & Webhooks', 'bi-plug', 'Push lead events to any URL or automation tool', ['status' => 'coming_soon', 'integration' => ['category' => 'developer', 'provider' => null, 'bg' => '#EAF6F4', 'fg' => '#0F766E']]],
         'team_roles' => ['Teams & Roles', 'bi-shield-lock', 'Permissions per user and team'],
     ];
 
@@ -121,7 +169,7 @@ class PlanModule extends Model
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean'];
+        return ['is_active' => 'boolean', 'is_integration' => 'boolean'];
     }
 
     /**

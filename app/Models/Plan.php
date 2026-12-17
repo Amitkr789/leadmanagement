@@ -13,7 +13,7 @@ class Plan extends Model
      * $withInactive = false: modules offered when building a plan (active only).
      * $withInactive = true : every module, for showing labels and validating saved plans.
      *
-     * @return array<string, array{label:string, icon:string, description:?string, active:bool, id:int}>
+     * @return array<string, array{label:string, icon:string, description:?string, active:bool, status:string, is_integration:bool, id:int}>
      */
     public static function featureMap(bool $withInactive = false): array
     {
@@ -30,6 +30,8 @@ class Plan extends Model
                 'icon' => $m->icon,
                 'description' => $m->description,
                 'active' => (bool) $m->is_active,
+                'status' => $m->status ?: 'live',
+                'is_integration' => (bool) $m->is_integration,
                 'id' => $m->id,
             ];
         }
